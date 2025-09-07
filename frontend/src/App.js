@@ -162,20 +162,14 @@ function ModelViewer({ modelUrl, settings }) {
         }
     });
 
-    // Create hologram material
+    // Create hologram material with MAXIMUM VISIBILITY for debugging
     const hologramMaterial = React.useMemo(() => {
-        return new THREE.ShaderMaterial({
-            vertexShader: hologramVertexShader,
-            fragmentShader: hologramFragmentShader,
-            uniforms: {
-                time: { value: 0 },
-                glowIntensity: { value: settings.glowIntensity },
-                scanSpeed: { value: settings.scanSpeed },
-                flickerRate: { value: settings.flickerRate }
-            },
+        return new THREE.MeshBasicMaterial({
+            color: 0x00ffff,  // Bright cyan
             transparent: true,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending
+            opacity: 0.9,     // Highly visible
+            wireframe: false,
+            side: THREE.DoubleSide
         });
     }, [settings]);
 
