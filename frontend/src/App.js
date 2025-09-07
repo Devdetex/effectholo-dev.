@@ -157,13 +157,12 @@ function ModelViewer({ modelUrl, settings }) {
         // Will re-enable once we confirm model visibility
     });
 
-    // Create hologram material with MAXIMUM VISIBILITY for debugging
+    // Create HIGHLY VISIBLE material for final testing
     const hologramMaterial = React.useMemo(() => {
-        return new THREE.MeshBasicMaterial({
-            color: 0x00ffff,  // Bright cyan
-            transparent: true,
-            opacity: 0.9,     // Highly visible
-            wireframe: false,
+        return new THREE.MeshPhongMaterial({
+            color: 0xffffff,    // Bright white
+            transparent: false,  // No transparency issues
+            wireframe: true,     // Wireframe for guaranteed visibility
             side: THREE.DoubleSide
         });
     }, [settings]);
