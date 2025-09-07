@@ -153,13 +153,8 @@ function ModelViewer({ modelUrl, settings }) {
             meshRef.current.rotation.y += 0.01;
         }
         
-        if (materialRef.current) {
-            // Update shader uniforms
-            materialRef.current.uniforms.time.value = state.clock.elapsedTime;
-            materialRef.current.uniforms.glowIntensity.value = settings.glowIntensity;
-            materialRef.current.uniforms.scanSpeed.value = settings.scanSpeed;
-            materialRef.current.uniforms.flickerRate.value = settings.flickerRate;
-        }
+        // NOTE: Removed shader uniform updates for basic material testing
+        // Will re-enable once we confirm model visibility
     });
 
     // Create hologram material with MAXIMUM VISIBILITY for debugging
