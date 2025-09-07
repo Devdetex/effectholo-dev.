@@ -297,7 +297,7 @@ function HologramCanvas({ modelUrl, settings }) {
     return (
         <WebGLChecker>
             <Canvas
-                camera={{ position: [5, 5, 5], fov: 50 }}
+                camera={{ position: [10, 10, 10], fov: 50 }}
                 gl={{ 
                     alpha: true, 
                     antialias: true, 
@@ -310,15 +310,16 @@ function HologramCanvas({ modelUrl, settings }) {
                 onError={handleCanvasError}
                 style={{ background: 'transparent' }}
             >
-                <ambientLight intensity={0.3} />
-                <pointLight position={[10, 10, 10]} intensity={0.5} />
+                <ambientLight intensity={0.8} />
+                <pointLight position={[10, 10, 10]} intensity={1.0} />
+                <directionalLight position={[5, 5, 5]} intensity={0.5} />
                 <ModelViewer modelUrl={modelUrl} settings={settings} />
                 <OrbitControls 
                     enablePan={true}
                     enableZoom={true}
                     enableRotate={true}
-                    maxDistance={20}
-                    minDistance={2}
+                    maxDistance={30}
+                    minDistance={3}
                 />
             </Canvas>
         </WebGLChecker>
