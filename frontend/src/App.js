@@ -304,7 +304,7 @@ function App() {
             });
 
             setSelectedFile(file);
-            setModelUrl(`${BACKEND_URL}/${response.data.file_path}`);
+            setModelUrl(`${BACKEND_URL}/api/${response.data.file_path}`);
             toast.success('Model uploaded successfully!');
             
         } catch (error) {
