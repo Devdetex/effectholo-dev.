@@ -557,19 +557,7 @@ function HologramCanvas({ modelUrl, settings }) {
                             <CardContent className="p-0 h-full">
                                 {modelUrl ? (
                                     <div className="w-full h-full bg-black rounded-lg overflow-hidden">
-                                        <Canvas
-                                            camera={{ position: [5, 5, 5], fov: 50 }}
-                                            gl={{ alpha: true, antialias: true }}
-                                        >
-                                            <ambientLight intensity={0.3} />
-                                            <pointLight position={[10, 10, 10]} intensity={0.5} />
-                                            <ModelViewer modelUrl={modelUrl} settings={settings} />
-                                            <OrbitControls 
-                                                enablePan={true}
-                                                enableZoom={true}
-                                                enableRotate={true}
-                                            />
-                                        </Canvas>
+                                        <HologramCanvas modelUrl={modelUrl} settings={settings} />
                                     </div>
                                 ) : (
                                     <div className="h-full flex items-center justify-center">
