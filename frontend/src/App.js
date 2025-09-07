@@ -477,7 +477,7 @@ function ControlsPanel({ settings, onSettingsChange }) {
 // Main App Component
 function App() {
     const [selectedFile, setSelectedFile] = useState(null);
-    const [modelUrl, setModelUrl] = useState(null);
+    const [modelUrl, setModelUrl] = useState(`${BACKEND_URL}/api/uploads/85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6_test_cube.obj`);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [settings, setSettings] = useState({
