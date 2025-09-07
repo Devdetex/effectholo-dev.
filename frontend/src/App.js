@@ -252,7 +252,7 @@ function ModelViewer({ modelUrl, settings }) {
             <primitive 
                 ref={meshRef} 
                 object={modelToRender} 
-                scale={[2, 2, 2]}
+                scale={[3, 3, 3]}
             />
             <primitive ref={materialRef} object={hologramMaterial} visible={false} />
         </Center>
