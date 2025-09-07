@@ -32,8 +32,7 @@ api_router = APIRouter(prefix="/api")
 UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
-# Include the router in the main app
-app.include_router(api_router)
+# Define Models
 
 # Serve uploaded files through API route (must be after router inclusion)
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
