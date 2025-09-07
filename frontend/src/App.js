@@ -70,19 +70,39 @@ void main() {
 }
 `;
 
-// 3D Model Viewer Component
+// 3D Model Viewer Component with Error Handling
 function ModelViewer({ modelUrl, settings }) {
     const meshRef = useRef();
     const materialRef = useRef();
+    const [loadError, setLoadError] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
     
-    // Load model based on file extension
-    const model = useLoader(
-        modelUrl.endsWith('.gltf') || modelUrl.endsWith('.glb') ? GLTFLoader : OBJLoader,
-        modelUrl
-    );
+    // Determine loader based on file extension
+    const getLoader = (url) => {
+        const extension = url.split('.').pop().toLowerCase();
+        if (extension === 'gltf' || extension === 'glb') {
+            return GLTFLoader;
+        }
+        return OBJLoader;
+    };
+
+    // Load model with error handling
+    let model;
+    try {
+        model = useLoader(getLoader(modelUrl), modelUrl);
+        React.useEffect(() => {
+            setIsLoading(false);
+            setLoadError(null);
+        }, [model]);
+    } catch (error) {
+        React.useEffect(() => {
+            setLoadError(error.message);
+            setIsLoading(false);
+        }, []);
+    }
 
     useFrame((state) => {
-        if (meshRef.current) {
+        if (meshRef.current && model) {
             // Rotate the model
             meshRef.current.rotation.y += 0.01;
         }
@@ -97,36 +117,82 @@ function ModelViewer({ modelUrl, settings }) {
     });
 
     // Create hologram material
-    const hologramMaterial = new THREE.ShaderMaterial({
-        vertexShader: hologramVertexShader,
-        fragmentShader: hologramFragmentShader,
-        uniforms: {
-            time: { value: 0 },
-            glowIntensity: { value: settings.glowIntensity },
-            scanSpeed: { value: settings.scanSpeed },
-            flickerRate: { value: settings.flickerRate }
-        },
-        transparent: true,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending
-    });
+    const hologramMaterial = React.useMemo(() => {
+        return new THREE.ShaderMaterial({
+            vertexShader: hologramVertexShader,
+            fragmentShader: hologramFragmentShader,
+            uniforms: {
+                time: { value: 0 },
+                glowIntensity: { value: settings.glowIntensity },
+                scanSpeed: { value: settings.scanSpeed },
+                flickerRate: { value: settings.flickerRate }
+            },
+            transparent: true,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending
+        });
+    }, [settings]);
 
     // Apply hologram material to all meshes
     React.useEffect(() => {
-        if (model) {
-            model.traverse((child) => {
-                if (child.isMesh) {
-                    child.material = hologramMaterial;
-                }
-            });
+        if (model && hologramMaterial) {
+            if (model.scene) {
+                // GLTF model
+                model.scene.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = hologramMaterial;
+                    }
+                });
+            } else {
+                // OBJ model
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = hologramMaterial;
+                    }
+                });
+            }
         }
     }, [model, hologramMaterial]);
+
+    if (loadError) {
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#ff4757"
+                anchorX="center"
+                anchorY="middle"
+            >
+                Error loading model: {loadError}
+            </Text>
+        );
+    }
+
+    if (isLoading) {
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#00ffff"
+                anchorX="center"
+                anchorY="middle"
+            >
+                Loading model...
+            </Text>
+        );
+    }
+
+    if (!model) {
+        return null;
+    }
+
+    const modelToRender = model.scene || model;
 
     return (
         <Center>
             <primitive 
                 ref={meshRef} 
-                object={model} 
+                object={modelToRender} 
                 scale={[2, 2, 2]}
             />
             <primitive ref={materialRef} object={hologramMaterial} visible={false} />
