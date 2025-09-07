@@ -58,9 +58,9 @@ void main() {
     // Flicker effect
     float flicker = sin(time * flickerRate) * 0.1 + 0.9;
     
-    // Combine effects
-    float alpha = (0.6 + fresnel * 0.4 + scanLine * 0.2) * glowIntensity * flicker;
-    alpha = clamp(alpha, 0.2, 0.9);
+    // Combine effects - INCREASED VISIBILITY
+    float alpha = (0.8 + fresnel * 0.3 + scanLine * 0.3) * glowIntensity * flicker;
+    alpha = clamp(alpha, 0.7, 1.0);
     
     // Add some noise for more realistic hologram effect
     float noise = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
