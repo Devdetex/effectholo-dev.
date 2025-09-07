@@ -70,6 +70,48 @@ void main() {
 }
 `;
 
+// WebGL Detection Component
+function WebGLChecker({ children }) {
+    const [webglSupported, setWebglSupported] = useState(true);
+    const [webglError, setWebglError] = useState(null);
+
+    React.useEffect(() => {
+        try {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (!context) {
+                setWebglSupported(false);
+                setWebglError('WebGL is not supported in this browser');
+            }
+        } catch (error) {
+            setWebglSupported(false);
+            setWebglError(`WebGL error: ${error.message}`);
+        }
+    }, []);
+
+    if (!webglSupported) {
+        return (
+            <div className="h-full flex items-center justify-center">
+                <div className="text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
+                        <span className="text-2xl">⚠️</span>
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-semibold text-red-400 mb-2">
+                            WebGL Not Available
+                        </h3>
+                        <p className="text-gray-400 text-sm">
+                            {webglError || 'Your browser does not support WebGL'}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return children;
+}
+
 // 3D Model Viewer Component with Error Handling
 function ModelViewer({ modelUrl, settings }) {
     const meshRef = useRef();
@@ -91,18 +133,22 @@ function ModelViewer({ modelUrl, settings }) {
     try {
         model = useLoader(getLoader(modelUrl), modelUrl);
         React.useEffect(() => {
-            setIsLoading(false);
-            setLoadError(null);
+            if (model) {
+                setIsLoading(false);
+                setLoadError(null);
+                console.log('Model loaded successfully:', model);
+            }
         }, [model]);
     } catch (error) {
         React.useEffect(() => {
             setLoadError(error.message);
             setIsLoading(false);
+            console.error('Model loading error:', error);
         }, []);
     }
 
     useFrame((state) => {
-        if (meshRef.current && model) {
+        if (meshRef.current && model && !loadError) {
             // Rotate the model
             meshRef.current.rotation.y += 0.01;
         }
@@ -135,12 +181,14 @@ function ModelViewer({ modelUrl, settings }) {
 
     // Apply hologram material to all meshes
     React.useEffect(() => {
-        if (model && hologramMaterial) {
+        if (model && hologramMaterial && !loadError) {
+            console.log('Applying hologram material to model');
             if (model.scene) {
                 // GLTF model
                 model.scene.traverse((child) => {
                     if (child.isMesh) {
                         child.material = hologramMaterial;
+                        console.log('Applied hologram material to GLTF mesh');
                     }
                 });
             } else {
@@ -148,11 +196,12 @@ function ModelViewer({ modelUrl, settings }) {
                 model.traverse((child) => {
                     if (child.isMesh) {
                         child.material = hologramMaterial;
+                        console.log('Applied hologram material to OBJ mesh');
                     }
                 });
             }
         }
-    }, [model, hologramMaterial]);
+    }, [model, hologramMaterial, loadError]);
 
     if (loadError) {
         return (
@@ -163,7 +212,7 @@ function ModelViewer({ modelUrl, settings }) {
                 anchorX="center"
                 anchorY="middle"
             >
-                Error loading model: {loadError}
+                Error: {loadError}
             </Text>
         );
     }
@@ -183,7 +232,17 @@ function ModelViewer({ modelUrl, settings }) {
     }
 
     if (!model) {
-        return null;
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#ffaa00"
+                anchorX="center"
+                anchorY="middle"
+            >
+                No model loaded
+            </Text>
+        );
     }
 
     const modelToRender = model.scene || model;
@@ -197,6 +256,72 @@ function ModelViewer({ modelUrl, settings }) {
             />
             <primitive ref={materialRef} object={hologramMaterial} visible={false} />
         </Center>
+    );
+}
+
+// Enhanced 3D Canvas with Error Handling
+function HologramCanvas({ modelUrl, settings }) {
+    const [canvasError, setCanvasError] = useState(null);
+
+    const handleCanvasError = (error) => {
+        console.error('Canvas error:', error);
+        setCanvasError(error.message || 'Canvas rendering error');
+    };
+
+    if (canvasError) {
+        return (
+            <div className="h-full flex items-center justify-center">
+                <div className="text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
+                        <span className="text-2xl">⚠️</span>
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-semibold text-red-400 mb-2">
+                            3D Rendering Error
+                        </h3>
+                        <p className="text-gray-400 text-sm">
+                            {canvasError}
+                        </p>
+                        <Button 
+                            onClick={() => setCanvasError(null)}
+                            className="mt-4 bg-cyan-500 hover:bg-cyan-600"
+                        >
+                            Try Again
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <WebGLChecker>
+            <Canvas
+                camera={{ position: [5, 5, 5], fov: 50 }}
+                gl={{ 
+                    alpha: true, 
+                    antialias: true, 
+                    preserveDrawingBuffer: true,
+                    powerPreference: "high-performance"
+                }}
+                onCreated={(gl) => {
+                    console.log('WebGL context created successfully:', gl);
+                }}
+                onError={handleCanvasError}
+                style={{ background: 'transparent' }}
+            >
+                <ambientLight intensity={0.3} />
+                <pointLight position={[10, 10, 10]} intensity={0.5} />
+                <ModelViewer modelUrl={modelUrl} settings={settings} />
+                <OrbitControls 
+                    enablePan={true}
+                    enableZoom={true}
+                    enableRotate={true}
+                    maxDistance={20}
+                    minDistance={2}
+                />
+            </Canvas>
+        </WebGLChecker>
     );
 }
 
@@ -340,110 +465,7 @@ function ControlsPanel({ settings, onSettingsChange }) {
 }
 
 // Main App Component
-// WebGL Detection and Error Boundary
-function WebGLChecker({ children }) {
-    const [webglSupported, setWebglSupported] = useState(true);
-    const [webglError, setWebglError] = useState(null);
-
-    React.useEffect(() => {
-        try {
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-            if (!context) {
-                setWebglSupported(false);
-                setWebglError('WebGL is not supported in this browser');
-            }
-        } catch (error) {
-            setWebglSupported(false);
-            setWebglError(`WebGL error: ${error.message}`);
-        }
-    }, []);
-
-    if (!webglSupported) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <div className="text-center space-y-4">
-                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
-                        <span className="text-2xl">⚠️</span>
-                    </div>
-                    <div>
-                        <h3 className="text-xl font-semibold text-red-400 mb-2">
-                            WebGL Not Available
-                        </h3>
-                        <p className="text-gray-400 text-sm">
-                            {webglError || 'Your browser does not support WebGL'}
-                        </p>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    return children;
-}
-
-// Enhanced 3D Canvas with Error Handling
-function HologramCanvas({ modelUrl, settings }) {
-    const [canvasError, setCanvasError] = useState(null);
-
-    const handleCanvasError = (error) => {
-        console.error('Canvas error:', error);
-        setCanvasError(error.message);
-    };
-
-    if (canvasError) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <div className="text-center space-y-4">
-                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
-                        <span className="text-2xl">⚠️</span>
-                    </div>
-                    <div>
-                        <h3 className="text-xl font-semibold text-red-400 mb-2">
-                            3D Rendering Error
-                        </h3>
-                        <p className="text-gray-400 text-sm">
-                            {canvasError}
-                        </p>
-                        <Button 
-                            onClick={() => setCanvasError(null)}
-                            className="mt-4 bg-cyan-500 hover:bg-cyan-600"
-                        >
-                            Try Again
-                        </Button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <WebGLChecker>
-            <Canvas
-                camera={{ position: [5, 5, 5], fov: 50 }}
-                gl={{ 
-                    alpha: true, 
-                    antialias: true, 
-                    preserveDrawingBuffer: true,
-                    powerPreference: "high-performance"
-                }}
-                onError={handleCanvasError}
-                style={{ background: 'transparent' }}
-            >
-                <ambientLight intensity={0.3} />
-                <pointLight position={[10, 10, 10]} intensity={0.5} />
-                <ModelViewer modelUrl={modelUrl} settings={settings} />
-                <OrbitControls 
-                    enablePan={true}
-                    enableZoom={true}
-                    enableRotate={true}
-                    maxDistance={20}
-                    minDistance={2}
-                />
-            </Canvas>
-        </WebGLChecker>
-    );
-}
+function App() {
     const [selectedFile, setSelectedFile] = useState(null);
     const [modelUrl, setModelUrl] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -462,6 +484,8 @@ function HologramCanvas({ modelUrl, settings }) {
             const formData = new FormData();
             formData.append('file', file);
 
+            console.log('Uploading file:', file.name);
+
             const response = await axios.post(`${API}/upload-model`, formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
@@ -472,8 +496,12 @@ function HologramCanvas({ modelUrl, settings }) {
                 }
             });
 
+            console.log('Upload response:', response.data);
+
             setSelectedFile(file);
-            setModelUrl(`${BACKEND_URL}/api/${response.data.file_path}`);
+            const fileUrl = `${BACKEND_URL}/api/${response.data.file_path}`;
+            console.log('Model URL:', fileUrl);
+            setModelUrl(fileUrl);
             toast.success('Model uploaded successfully!');
             
         } catch (error) {
