@@ -408,8 +408,23 @@ function FileUpload({ onFileSelect, isUploading }) {
     );
 }
 
-// Controls Panel Component
+// Controls Panel Component with Real-time Updates
 function ControlsPanel({ settings, onSettingsChange }) {
+    const handleGlowChange = (value) => {
+        console.log('Glow intensity changed to:', value[0]);
+        onSettingsChange({ ...settings, glowIntensity: value[0] });
+    };
+
+    const handleScanSpeedChange = (value) => {
+        console.log('Scan speed changed to:', value[0]);
+        onSettingsChange({ ...settings, scanSpeed: value[0] });
+    };
+
+    const handleFlickerChange = (value) => {
+        console.log('Flicker rate changed to:', value[0]);
+        onSettingsChange({ ...settings, flickerRate: value[0] });
+    };
+
     return (
         <Card className="bg-gray-900/80 border-gray-700">
             <CardHeader>
@@ -425,7 +440,7 @@ function ControlsPanel({ settings, onSettingsChange }) {
                     </Label>
                     <Slider
                         value={[settings.glowIntensity]}
-                        onValueChange={(value) => onSettingsChange({ ...settings, glowIntensity: value[0] })}
+                        onValueChange={handleGlowChange}
                         min={0.1}
                         max={2.0}
                         step={0.1}
@@ -439,7 +454,7 @@ function ControlsPanel({ settings, onSettingsChange }) {
                     </Label>
                     <Slider
                         value={[settings.scanSpeed]}
-                        onValueChange={(value) => onSettingsChange({ ...settings, scanSpeed: value[0] })}
+                        onValueChange={handleScanSpeedChange}
                         min={0.1}
                         max={5.0}
                         step={0.1}
@@ -453,7 +468,7 @@ function ControlsPanel({ settings, onSettingsChange }) {
                     </Label>
                     <Slider
                         value={[settings.flickerRate]}
-                        onValueChange={(value) => onSettingsChange({ ...settings, flickerRate: value[0] })}
+                        onValueChange={handleFlickerChange}
                         min={0.5}
                         max={10.0}
                         step={0.1}
