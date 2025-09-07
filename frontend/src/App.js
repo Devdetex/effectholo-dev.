@@ -275,9 +275,35 @@ function ModelViewer({ modelUrl, settings }) {
     );
 }
 
-// Enhanced 3D Canvas with Error Handling
+// Simple Test Geometry Component for Pipeline Validation
+function TestGeometry({ settings }) {
+    const meshRef = useRef();
+    
+    useFrame(() => {
+        if (meshRef.current) {
+            meshRef.current.rotation.y += 0.01;
+        }
+    });
+
+    const testMaterial = new THREE.MeshNormalMaterial({ 
+        wireframe: false,
+        side: THREE.DoubleSide 
+    });
+
+    return (
+        <Center>
+            <mesh ref={meshRef}>
+                <boxGeometry args={[2, 2, 2]} />
+                <primitive object={testMaterial} attach="material" />
+            </mesh>
+        </Center>
+    );
+}
+
+// Enhanced Canvas with Test Mode
 function HologramCanvas({ modelUrl, settings }) {
     const [canvasError, setCanvasError] = useState(null);
+    const [useTestGeometry, setUseTestGeometry] = useState(true); // Start with test geometry
 
     const handleCanvasError = (error) => {
         console.error('Canvas error:', error);
@@ -312,32 +338,50 @@ function HologramCanvas({ modelUrl, settings }) {
 
     return (
         <WebGLChecker>
-            <Canvas
-                camera={{ position: [10, 10, 10], fov: 50 }}
-                gl={{ 
-                    alpha: true, 
-                    antialias: true, 
-                    preserveDrawingBuffer: true,
-                    powerPreference: "high-performance"
-                }}
-                onCreated={(gl) => {
-                    console.log('WebGL context created successfully:', gl);
-                }}
-                onError={handleCanvasError}
-                style={{ background: 'transparent' }}
-            >
-                <ambientLight intensity={0.8} />
-                <pointLight position={[10, 10, 10]} intensity={1.0} />
-                <directionalLight position={[5, 5, 5]} intensity={0.5} />
-                <ModelViewer modelUrl={modelUrl} settings={settings} />
-                <OrbitControls 
-                    enablePan={true}
-                    enableZoom={true}
-                    enableRotate={true}
-                    maxDistance={30}
-                    minDistance={3}
-                />
-            </Canvas>
+            <div className="relative w-full h-full">
+                <Canvas
+                    camera={{ position: [0, 0, 10], fov: 50 }}
+                    gl={{ 
+                        alpha: true, 
+                        antialias: true, 
+                        preserveDrawingBuffer: true,
+                        powerPreference: "high-performance"
+                    }}
+                    onCreated={(gl) => {
+                        console.log('WebGL context created successfully:', gl);
+                    }}
+                    onError={handleCanvasError}
+                    style={{ background: 'transparent' }}
+                >
+                    <ambientLight intensity={0.8} />
+                    <pointLight position={[10, 10, 10]} intensity={1.0} />
+                    <directionalLight position={[5, 5, 5]} intensity={0.5} />
+                    
+                    {useTestGeometry ? (
+                        <TestGeometry settings={settings} />
+                    ) : (
+                        <ModelViewer modelUrl={modelUrl} settings={settings} />
+                    )}
+                    
+                    <OrbitControls 
+                        enablePan={true}
+                        enableZoom={true}
+                        enableRotate={true}
+                        maxDistance={30}
+                        minDistance={3}
+                    />
+                </Canvas>
+                
+                {/* Debug Controls */}
+                <div className="absolute top-4 right-4 space-x-2">
+                    <Button
+                        onClick={() => setUseTestGeometry(!useTestGeometry)}
+                        className="bg-purple-600 hover:bg-purple-700 text-xs px-3 py-1"
+                    >
+                        {useTestGeometry ? 'Switch to Model' : 'Switch to Test'}
+                    </Button>
+                </div>
+            </div>
         </WebGLChecker>
     );
 }
