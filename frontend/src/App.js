@@ -112,12 +112,15 @@ function WebGLChecker({ children }) {
     return children;
 }
 
-// 3D Model Viewer Component with Error Handling
+// 3D Model Viewer Component with Enhanced Debugging
 function ModelViewer({ modelUrl, settings }) {
     const meshRef = useRef();
     const materialRef = useRef();
     const [loadError, setLoadError] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    
+    // Camera debug - Step 1
+    const { camera } = useThree();
     
     // Determine loader based on file extension
     const getLoader = (url) => {
@@ -137,6 +140,26 @@ function ModelViewer({ modelUrl, settings }) {
                 setIsLoading(false);
                 setLoadError(null);
                 console.log('Model loaded successfully:', model);
+                
+                // Step 2: Geometry Bounds Check
+                if (model.traverse) {
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            const box = new THREE.Box3().setFromObject(child);
+                            const size = box.getSize(new THREE.Vector3());
+                            const center = box.getCenter(new THREE.Vector3());
+                            console.log('Model bounds:', { size, center });
+                            
+                            // Auto-scale and center
+                            const maxDimension = Math.max(size.x, size.y, size.z);
+                            if (maxDimension > 0) {
+                                child.scale.setScalar(2 / maxDimension); // Normalize to size 2
+                                box.getCenter(child.position).multiplyScalar(-1); // Center at origin
+                                console.log('Model scaled and centered');
+                            }
+                        }
+                    });
+                }
             }
         }, [model]);
     } catch (error) {
@@ -147,49 +170,54 @@ function ModelViewer({ modelUrl, settings }) {
         }, []);
     }
 
+    // Step 1: Camera Debug
+    React.useEffect(() => {
+        if (camera) {
+            camera.position.set(0, 0, 10);
+            camera.lookAt(0, 0, 0);
+            camera.updateProjectionMatrix();
+            console.log('Camera reset to debug position:', camera.position);
+        }
+    }, [camera]);
+
     useFrame((state) => {
         if (meshRef.current && model && !loadError) {
             // Rotate the model
             meshRef.current.rotation.y += 0.01;
         }
-        
-        // NOTE: Removed shader uniform updates for basic material testing
-        // Will re-enable once we confirm model visibility
     });
 
-    // Create HIGHLY VISIBLE material for final testing
-    const hologramMaterial = React.useMemo(() => {
-        return new THREE.MeshPhongMaterial({
-            color: 0xffffff,    // Bright white
-            transparent: false,  // No transparency issues
-            wireframe: true,     // Wireframe for guaranteed visibility
-            side: THREE.DoubleSide
+    // Step 3: Material Fallback - GUARANTEED VISIBLE
+    const debugMaterial = React.useMemo(() => {
+        return new THREE.MeshNormalMaterial({ 
+            wireframe: false,
+            side: THREE.DoubleSide 
         });
     }, [settings]);
 
-    // Apply hologram material to all meshes
+    // Apply debug material to all meshes
     React.useEffect(() => {
-        if (model && hologramMaterial && !loadError) {
-            console.log('Applying hologram material to model');
+        if (model && debugMaterial && !loadError) {
+            console.log('Applying debug material to model');
             if (model.scene) {
                 // GLTF model
                 model.scene.traverse((child) => {
                     if (child.isMesh) {
-                        child.material = hologramMaterial;
-                        console.log('Applied hologram material to GLTF mesh');
+                        child.material = debugMaterial;
+                        console.log('Applied debug material to GLTF mesh');
                     }
                 });
             } else {
                 // OBJ model
                 model.traverse((child) => {
                     if (child.isMesh) {
-                        child.material = hologramMaterial;
-                        console.log('Applied hologram material to OBJ mesh');
+                        child.material = debugMaterial;
+                        console.log('Applied debug material to OBJ mesh');
                     }
                 });
             }
         }
-    }, [model, hologramMaterial, loadError]);
+    }, [model, debugMaterial, loadError]);
 
     if (loadError) {
         return (
@@ -240,9 +268,9 @@ function ModelViewer({ modelUrl, settings }) {
             <primitive 
                 ref={meshRef} 
                 object={modelToRender} 
-                scale={[3, 3, 3]}
+                scale={[1, 1, 1]}
             />
-            <primitive ref={materialRef} object={hologramMaterial} visible={false} />
+            <primitive ref={materialRef} object={debugMaterial} visible={false} />
         </Center>
     );
 }
