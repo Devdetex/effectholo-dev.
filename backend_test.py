@@ -368,7 +368,7 @@ class HoloForgeAPITester:
             print("⚠️  Skipping - No video job ID available")
             return True, {}
         
-        return self.run_test(
+        return self.run_video_test(
             "Get Specific Video Job",
             "GET",
             f"video-job/{self.video_job_id}",
