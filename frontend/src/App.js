@@ -500,8 +500,12 @@ function ControlsPanel({ settings, onSettingsChange }) {
 function App() {
     const [selectedFile, setSelectedFile] = useState(null);
     const [modelUrl, setModelUrl] = useState(`${BACKEND_URL}/api/uploads/85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6_test_cube.obj`);
+    const [currentModelId, setCurrentModelId] = useState('85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6');
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
+    const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+    const [videoJobId, setVideoJobId] = useState(null);
+    const [videoProgress, setVideoProgress] = useState(0);
     const [settings, setSettings] = useState({
         glowIntensity: 0.8,
         scanSpeed: 1.0,
