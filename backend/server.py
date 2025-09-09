@@ -38,7 +38,26 @@ api_router = APIRouter(prefix="/api")
 UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
+# Create videos directory for generated content
+VIDEO_DIR = ROOT_DIR / "videos"
+VIDEO_DIR.mkdir(exist_ok=True)
+
 # Define Models
+
+class VideoJob(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    model_id: str
+    status: str = "pending"  # pending, processing, completed, failed
+    progress: int = 0  # 0-100
+    video_path: Optional[str] = None
+    error_message: Optional[str] = None
+    settings: dict = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    completed_at: Optional[datetime] = None
+
+class VideoJobCreate(BaseModel):
+    model_id: str
+    settings: Optional[dict] = None
 
 # Serve uploaded files through API route (must be after router inclusion)
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
