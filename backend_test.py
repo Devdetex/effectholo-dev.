@@ -392,7 +392,7 @@ class HoloForgeAPITester:
             return True, {}
         
         # First check if job is completed
-        success, job_response = self.run_test(
+        success, job_response = self.run_video_test(
             "Check Job Status Before Download",
             "GET",
             f"video-job/{self.video_job_id}",
