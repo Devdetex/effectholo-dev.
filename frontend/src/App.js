@@ -131,7 +131,7 @@ function ModelViewer({ modelUrl, settings }) {
         return OBJLoader;
     };
 
-    // Load model with error handling
+    // Load model with enhanced debugging
     let model;
     try {
         model = useLoader(getLoader(modelUrl), modelUrl);
@@ -139,34 +139,66 @@ function ModelViewer({ modelUrl, settings }) {
             if (model) {
                 setIsLoading(false);
                 setLoadError(null);
-                console.log('Model loaded successfully:', model);
+                console.log('🎯 Model loaded successfully:', model);
+                console.log('🎯 Model type:', model.constructor.name);
+                console.log('🎯 Model URL:', modelUrl);
                 
-                // Step 2: Geometry Bounds Check
-                if (model.traverse) {
-                    model.traverse((child) => {
-                        if (child.isMesh) {
-                            const box = new THREE.Box3().setFromObject(child);
-                            const size = box.getSize(new THREE.Vector3());
-                            const center = box.getCenter(new THREE.Vector3());
-                            console.log('Model bounds:', { size, center });
-                            
-                            // Auto-scale and center
-                            const maxDimension = Math.max(size.x, size.y, size.z);
-                            if (maxDimension > 0) {
-                                child.scale.setScalar(2 / maxDimension); // Normalize to size 2
-                                box.getCenter(child.position).multiplyScalar(-1); // Center at origin
-                                console.log('Model scaled and centered');
+                // Enhanced geometry bounds check
+                let totalMeshes = 0;
+                const processModel = (obj) => {
+                    if (obj.traverse) {
+                        obj.traverse((child) => {
+                            if (child.isMesh) {
+                                totalMeshes++;
+                                console.log(`🎯 Mesh ${totalMeshes} found:`, child);
+                                console.log(`🎯 Mesh geometry:`, child.geometry);
+                                console.log(`🎯 Mesh material:`, child.material);
+                                
+                                // Calculate bounds
+                                child.geometry.computeBoundingBox();
+                                const box = child.geometry.boundingBox;
+                                const size = new THREE.Vector3();
+                                const center = new THREE.Vector3();
+                                box.getSize(size);
+                                box.getCenter(center);
+                                
+                                console.log(`🎯 Mesh ${totalMeshes} bounds:`, { size, center, box });
+                                
+                                // Apply scaling and centering
+                                const maxDimension = Math.max(size.x, size.y, size.z);
+                                if (maxDimension > 0) {
+                                    const scaleFactor = 3 / maxDimension; // Make it size 3 for better visibility
+                                    child.scale.setScalar(scaleFactor);
+                                    child.position.copy(center).multiplyScalar(-scaleFactor);
+                                    console.log(`🎯 Mesh ${totalMeshes} scaled by ${scaleFactor} and centered`);
+                                }
                             }
-                        }
-                    });
+                        });
+                    }
+                };
+                
+                // Handle different model types
+                if (model.scene) {
+                    // GLTF model
+                    processModel(model.scene);
+                } else {
+                    // OBJ model
+                    processModel(model);
+                }
+                
+                console.log(`🎯 Total meshes processed: ${totalMeshes}`);
+                
+                if (totalMeshes === 0) {
+                    console.error('🚨 No meshes found in model!');
+                    setLoadError('No 3D geometry found in uploaded file');
                 }
             }
         }, [model]);
     } catch (error) {
         React.useEffect(() => {
+            console.error('🚨 Model loading error:', error);
             setLoadError(error.message);
             setIsLoading(false);
-            console.error('Model loading error:', error);
         }, []);
     }
 
