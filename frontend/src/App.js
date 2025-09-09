@@ -402,9 +402,13 @@ function HologramCanvas({ modelUrl, settings }) {
                     onError={handleCanvasError}
                     style={{ background: 'transparent' }}
                 >
-                    <ambientLight intensity={0.8} />
-                    <pointLight position={[10, 10, 10]} intensity={1.0} />
-                    <directionalLight position={[5, 5, 5]} intensity={0.5} />
+                    {/* Enhanced lighting setup */}
+                    <ambientLight intensity={0.4} />
+                    <directionalLight position={[10, 10, 5]} intensity={1.0} />
+                    <directionalLight position={[-10, -10, -5]} intensity={0.5} />
+                    <pointLight position={[10, 10, 10]} intensity={0.8} />
+                    <pointLight position={[-10, -10, 10]} intensity={0.8} />
+                    <hemisphereLight skyColor={0x404040} groundColor={0x202020} intensity={0.3} />
                     
                     {useTestGeometry ? (
                         <TestGeometry settings={settings} />
