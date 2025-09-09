@@ -303,7 +303,7 @@ function TestGeometry({ settings }) {
 // Enhanced Canvas with Test Mode
 function HologramCanvas({ modelUrl, settings }) {
     const [canvasError, setCanvasError] = useState(null);
-    const [useTestGeometry, setUseTestGeometry] = useState(true); // Start with test geometry
+    const [useTestGeometry, setUseTestGeometry] = useState(false); // Start with actual model loading
 
     const handleCanvasError = (error) => {
         console.error('Canvas error:', error);
