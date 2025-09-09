@@ -247,7 +247,22 @@ class HoloForgeAPITester:
             "settings": hologram_settings
         }
         
-        success, response = self.run_test(
+    # Video Processing Tests
+    def test_generate_video_with_existing_model(self):
+        """Test video generation with existing model ID"""
+        model_id = "85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6"  # Test cube model
+        hologram_settings = {
+            "glowIntensity": 0.8,
+            "scanSpeed": 1.0,
+            "flickerRate": 2.0
+        }
+        
+        test_data = {
+            "model_id": model_id,
+            "settings": hologram_settings
+        }
+        
+        success, response = self.run_video_test(
             "Generate Video with Existing Model",
             "POST",
             "generate-video",
@@ -270,7 +285,7 @@ class HoloForgeAPITester:
             "settings": {"glowIntensity": 0.5}
         }
         
-        return self.run_test(
+        return self.run_video_test(
             "Generate Video with Invalid Model",
             "POST",
             "generate-video",
