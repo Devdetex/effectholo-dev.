@@ -112,14 +112,13 @@ function WebGLChecker({ children }) {
     return children;
 }
 
-// 3D Model Viewer Component with Enhanced Debugging
+// Simplified Model Viewer Component - GUARANTEED VISIBILITY
 function ModelViewer({ modelUrl, settings }) {
     const meshRef = useRef();
-    const materialRef = useRef();
     const [loadError, setLoadError] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     
-    // Camera debug - Step 1
+    // Get camera reference for debugging
     const { camera } = useThree();
     
     // Determine loader based on file extension
@@ -131,153 +130,55 @@ function ModelViewer({ modelUrl, settings }) {
         return OBJLoader;
     };
 
-    // Load model with enhanced debugging
-    let model;
+    // Load model with comprehensive error handling
+    let model = null;
     try {
         model = useLoader(getLoader(modelUrl), modelUrl);
+        
         React.useEffect(() => {
             if (model) {
+                console.log('🎯 RAW Model loaded:', model);
                 setIsLoading(false);
                 setLoadError(null);
-                console.log('🎯 Model loaded successfully:', model);
-                console.log('🎯 Model type:', model.constructor.name);
-                console.log('🎯 Model URL:', modelUrl);
-                
-                // Enhanced geometry bounds check
-                let totalMeshes = 0;
-                const processModel = (obj) => {
-                    if (obj.traverse) {
-                        obj.traverse((child) => {
-                            if (child.isMesh) {
-                                totalMeshes++;
-                                console.log(`🎯 Mesh ${totalMeshes} found:`, child);
-                                console.log(`🎯 Mesh geometry:`, child.geometry);
-                                console.log(`🎯 Mesh material:`, child.material);
-                                
-                                // Calculate bounds
-                                child.geometry.computeBoundingBox();
-                                const box = child.geometry.boundingBox;
-                                const size = new THREE.Vector3();
-                                const center = new THREE.Vector3();
-                                box.getSize(size);
-                                box.getCenter(center);
-                                
-                                console.log(`🎯 Mesh ${totalMeshes} bounds:`, { size, center, box });
-                                
-                                // Apply scaling and centering
-                                const maxDimension = Math.max(size.x, size.y, size.z);
-                                if (maxDimension > 0) {
-                                    const scaleFactor = 3 / maxDimension; // Make it size 3 for better visibility
-                                    child.scale.setScalar(scaleFactor);
-                                    child.position.copy(center).multiplyScalar(-scaleFactor);
-                                    console.log(`🎯 Mesh ${totalMeshes} scaled by ${scaleFactor} and centered`);
-                                }
-                            }
-                        });
-                    }
-                };
-                
-                // Handle different model types
-                if (model.scene) {
-                    // GLTF model
-                    processModel(model.scene);
-                } else {
-                    // OBJ model
-                    processModel(model);
-                }
-                
-                console.log(`🎯 Total meshes processed: ${totalMeshes}`);
-                
-                if (totalMeshes === 0) {
-                    console.error('🚨 No meshes found in model!');
-                    setLoadError('No 3D geometry found in uploaded file');
-                }
             }
         }, [model]);
+        
     } catch (error) {
         React.useEffect(() => {
-            console.error('🚨 Model loading error:', error);
+            console.error('🚨 Model loading failed:', error);
             setLoadError(error.message);
             setIsLoading(false);
         }, []);
     }
 
-    // Enhanced camera debugging
+    // Enhanced camera positioning
     React.useEffect(() => {
         if (camera) {
-            console.log('🎥 Camera initial state:', {
-                position: camera.position,
-                rotation: camera.rotation,
-                fov: camera.fov,
-                near: camera.near,
-                far: camera.far
-            });
-            
-            // Set optimal viewing position
-            camera.position.set(0, 0, 10);
+            camera.position.set(5, 5, 5);
             camera.lookAt(0, 0, 0);
             camera.updateProjectionMatrix();
-            
-            console.log('🎥 Camera after reset:', {
-                position: camera.position,
-                target: { x: 0, y: 0, z: 0 }
-            });
+            console.log('🎥 Camera positioned at:', camera.position);
         }
     }, [camera]);
 
-    useFrame((state) => {
-        if (meshRef.current && model && !loadError) {
-            // Rotate the model
+    // Rotate model for visual confirmation
+    useFrame(() => {
+        if (meshRef.current) {
             meshRef.current.rotation.y += 0.01;
+            meshRef.current.rotation.x += 0.005;
         }
     });
-
-    // Enhanced visible material for debugging
-    const debugMaterial = React.useMemo(() => {
-        return new THREE.MeshPhongMaterial({ 
-            color: 0x00ffff,
-            emissive: 0x004444,
-            shininess: 30,
-            transparent: false,
-            opacity: 1.0,
-            side: THREE.DoubleSide 
-        });
-    }, [settings]);
-
-    // Apply debug material to all meshes
-    React.useEffect(() => {
-        if (model && debugMaterial && !loadError) {
-            console.log('Applying debug material to model');
-            if (model.scene) {
-                // GLTF model
-                model.scene.traverse((child) => {
-                    if (child.isMesh) {
-                        child.material = debugMaterial;
-                        console.log('Applied debug material to GLTF mesh');
-                    }
-                });
-            } else {
-                // OBJ model
-                model.traverse((child) => {
-                    if (child.isMesh) {
-                        child.material = debugMaterial;
-                        console.log('Applied debug material to OBJ mesh');
-                    }
-                });
-            }
-        }
-    }, [model, debugMaterial, loadError]);
 
     if (loadError) {
         return (
             <Text
                 position={[0, 0, 0]}
-                fontSize={0.5}
+                fontSize={1}
                 color="#ff4757"
                 anchorX="center"
                 anchorY="middle"
             >
-                Error: {loadError}
+                ERROR: {loadError}
             </Text>
         );
     }
@@ -286,12 +187,12 @@ function ModelViewer({ modelUrl, settings }) {
         return (
             <Text
                 position={[0, 0, 0]}
-                fontSize={0.5}
+                fontSize={1}
                 color="#00ffff"
                 anchorX="center"
                 anchorY="middle"
             >
-                Loading model...
+                Loading...
             </Text>
         );
     }
@@ -300,27 +201,59 @@ function ModelViewer({ modelUrl, settings }) {
         return (
             <Text
                 position={[0, 0, 0]}
-                fontSize={0.5}
+                fontSize={1}
                 color="#ffaa00"
                 anchorX="center"
                 anchorY="middle"
             >
-                No model loaded
+                No Model
             </Text>
         );
     }
 
-    const modelToRender = model.scene || model;
+    // Create a guaranteed visible material
+    const visibleMaterial = new THREE.MeshPhongMaterial({
+        color: 0x00ffff,
+        emissive: 0x003333,
+        shininess: 30,
+        side: THREE.DoubleSide,
+        transparent: false
+    });
+
+    // Clone and prepare model for rendering
+    const modelToRender = model.scene ? model.scene.clone() : model.clone();
+    
+    // Apply material to all meshes and ensure visibility
+    if (modelToRender.traverse) {
+        modelToRender.traverse((child) => {
+            if (child.isMesh) {
+                child.material = visibleMaterial;
+                child.geometry.computeBoundingBox();
+                console.log('🎯 Mesh prepared with bounds:', child.geometry.boundingBox);
+            }
+        });
+    }
+
+    // Auto-scale model to reasonable size
+    const box = new THREE.Box3().setFromObject(modelToRender);
+    const size = box.getSize(new THREE.Vector3());
+    const maxDimension = Math.max(size.x, size.y, size.z);
+    
+    if (maxDimension > 0) {
+        const scale = 2 / maxDimension; // Scale to size 2
+        modelToRender.scale.setScalar(scale);
+        
+        // Center the model
+        const center = box.getCenter(new THREE.Vector3());
+        modelToRender.position.copy(center).multiplyScalar(-scale);
+        
+        console.log('🎯 Model scaled by', scale, 'and centered at', modelToRender.position);
+    }
 
     return (
-        <Center>
-            <primitive 
-                ref={meshRef} 
-                object={modelToRender} 
-                scale={[1, 1, 1]}
-            />
-            <primitive ref={materialRef} object={debugMaterial} visible={false} />
-        </Center>
+        <group ref={meshRef}>
+            <primitive object={modelToRender} />
+        </group>
     );
 }
 
