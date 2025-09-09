@@ -177,7 +177,9 @@ def create_hologram_frame(output_path: Path, frame_num: int, settings: dict):
     # Add flicker effect
     if int(time * flicker_rate) % 2:
         # Reduce opacity for flicker
-        img.putalpha(int(img.split()[-1].point(lambda x: x * 0.7)))
+        alpha_channel = img.split()[-1]
+        reduced_alpha = alpha_channel.point(lambda x: int(x * 0.7))
+        img.putalpha(reduced_alpha)
     
     img.save(output_path, 'PNG')
 
