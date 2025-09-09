@@ -61,6 +61,7 @@ class VideoJobCreate(BaseModel):
 
 # Serve uploaded files through API route (must be after router inclusion)
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+app.mount("/api/videos", StaticFiles(directory=str(VIDEO_DIR)), name="videos")
 class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
