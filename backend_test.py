@@ -498,9 +498,12 @@ def main():
     
     # Run all tests in sequence
     test_methods = [
+        # Basic API tests
         tester.test_root_endpoint,
         tester.test_status_create,
         tester.test_status_get,
+        
+        # Model upload tests
         tester.test_upload_valid_model,
         tester.test_upload_invalid_file_type,
         tester.test_upload_large_file,
@@ -508,6 +511,22 @@ def main():
         tester.test_get_specific_model,
         tester.test_get_nonexistent_model,
         tester.test_static_file_serving,
+        
+        # Video processing tests (CRITICAL - NEW FUNCTIONALITY)
+        tester.test_generate_video_with_existing_model,
+        tester.test_generate_video_invalid_model,
+        tester.test_video_job_status_tracking,
+        tester.test_get_video_jobs_list,
+        tester.test_get_specific_video_job,
+        tester.test_get_nonexistent_video_job,
+        tester.test_download_video,
+        tester.test_download_video_not_ready,
+        
+        # System verification tests
+        tester.test_file_system_verification,
+        tester.test_ffmpeg_integration,
+        
+        # Cleanup
         tester.test_delete_model
     ]
     
