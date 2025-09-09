@@ -660,11 +660,20 @@ function App() {
                         
                         {modelUrl && (
                             <div className="flex gap-3">
-                                <Button variant="outline" className="border-cyan-500 text-cyan-400 hover:bg-cyan-500/10">
+                                <Button 
+                                    variant="outline" 
+                                    className="border-cyan-500 text-cyan-400 hover:bg-cyan-500/10"
+                                    onClick={handleGenerateVideo}
+                                    disabled={isGeneratingVideo}
+                                >
                                     <Play className="w-4 h-4 mr-2" />
-                                    Generate Video
+                                    {isGeneratingVideo ? `Generating... ${videoProgress}%` : 'Generate Video'}
                                 </Button>
-                                <Button className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600">
+                                <Button 
+                                    className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600"
+                                    onClick={handleDownloadVideo}
+                                    disabled={!videoJobId || isGeneratingVideo}
+                                >
                                     <Download className="w-4 h-4 mr-2" />
                                     Download
                                 </Button>
