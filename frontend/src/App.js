@@ -1,0 +1,692 @@
+import React, { useState, useRef, useCallback } from 'react';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { OrbitControls, Center, Text } from '@react-three/drei';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
+import * as THREE from 'three';
+import axios from 'axios';
+import { Upload, Play, Download, Settings, Sparkles } from 'lucide-react';
+import { Button } from './components/ui/button';
+import { Card, CardHeader, CardTitle, CardContent } from './components/ui/card';
+import { Slider } from './components/ui/slider';
+import { Label } from './components/ui/label';
+import { Progress } from './components/ui/progress';
+import { toast } from 'sonner';
+import './App.css';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+// Hologram shader material
+const hologramVertexShader = `
+uniform float time;
+uniform float glowIntensity;
+varying vec2 vUv;
+varying vec3 vNormal;
+varying vec3 vPosition;
+
+void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vPosition = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const hologramFragmentShader = `
+uniform float time;
+uniform float glowIntensity;
+uniform float scanSpeed;
+uniform float flickerRate;
+varying vec2 vUv;
+varying vec3 vNormal;
+varying vec3 vPosition;
+
+void main() {
+    // Base hologram color (cyan)
+    vec3 hologramColor = vec3(0.0, 1.0, 1.0);
+    
+    // Fresnel effect for edge glow
+    vec3 viewVector = normalize(cameraPosition - vPosition);
+    float fresnel = 1.0 - max(0.0, dot(viewVector, vNormal));
+    fresnel = pow(fresnel, 2.0);
+    
+    // Scanning lines effect
+    float scanLine = sin((vPosition.y + time * scanSpeed) * 10.0) * 0.5 + 0.5;
+    scanLine = smoothstep(0.3, 0.7, scanLine);
+    
+    // Flicker effect
+    float flicker = sin(time * flickerRate) * 0.1 + 0.9;
+    
+    // Combine effects - INCREASED VISIBILITY
+    float alpha = (0.8 + fresnel * 0.3 + scanLine * 0.3) * glowIntensity * flicker;
+    alpha = clamp(alpha, 0.7, 1.0);
+    
+    // Add some noise for more realistic hologram effect
+    float noise = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
+    alpha += noise * 0.05;
+    
+    gl_FragColor = vec4(hologramColor, alpha);
+}
+`;
+
+// WebGL Detection Component
+function WebGLChecker({ children }) {
+    const [webglSupported, setWebglSupported] = useState(true);
+    const [webglError, setWebglError] = useState(null);
+
+    React.useEffect(() => {
+        try {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (!context) {
+                setWebglSupported(false);
+                setWebglError('WebGL is not supported in this browser');
+            }
+        } catch (error) {
+            setWebglSupported(false);
+            setWebglError(`WebGL error: ${error.message}`);
+        }
+    }, []);
+
+    if (!webglSupported) {
+        return (
+            <div className="h-full flex items-center justify-center">
+                <div className="text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
+                        <span className="text-2xl">⚠️</span>
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-semibold text-red-400 mb-2">
+                            WebGL Not Available
+                        </h3>
+                        <p className="text-gray-400 text-sm">
+                            {webglError || 'Your browser does not support WebGL'}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return children;
+}
+
+// 3D Model Viewer Component with Enhanced Debugging
+function ModelViewer({ modelUrl, settings }) {
+    const meshRef = useRef();
+    const materialRef = useRef();
+    const [loadError, setLoadError] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
+    
+    // Camera debug - Step 1
+    const { camera } = useThree();
+    
+    // Determine loader based on file extension
+    const getLoader = (url) => {
+        const extension = url.split('.').pop().toLowerCase();
+        if (extension === 'gltf' || extension === 'glb') {
+            return GLTFLoader;
+        }
+        return OBJLoader;
+    };
+
+    // Load model with error handling
+    let model;
+    try {
+        model = useLoader(getLoader(modelUrl), modelUrl);
+        React.useEffect(() => {
+            if (model) {
+                setIsLoading(false);
+                setLoadError(null);
+                console.log('Model loaded successfully:', model);
+                
+                // Step 2: Geometry Bounds Check
+                if (model.traverse) {
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            const box = new THREE.Box3().setFromObject(child);
+                            const size = box.getSize(new THREE.Vector3());
+                            const center = box.getCenter(new THREE.Vector3());
+                            console.log('Model bounds:', { size, center });
+                            
+                            // Auto-scale and center
+                            const maxDimension = Math.max(size.x, size.y, size.z);
+                            if (maxDimension > 0) {
+                                child.scale.setScalar(2 / maxDimension); // Normalize to size 2
+                                box.getCenter(child.position).multiplyScalar(-1); // Center at origin
+                                console.log('Model scaled and centered');
+                            }
+                        }
+                    });
+                }
+            }
+        }, [model]);
+    } catch (error) {
+        React.useEffect(() => {
+            setLoadError(error.message);
+            setIsLoading(false);
+            console.error('Model loading error:', error);
+        }, []);
+    }
+
+    // Step 1: Camera Debug
+    React.useEffect(() => {
+        if (camera) {
+            camera.position.set(0, 0, 10);
+            camera.lookAt(0, 0, 0);
+            camera.updateProjectionMatrix();
+            console.log('Camera reset to debug position:', camera.position);
+        }
+    }, [camera]);
+
+    useFrame((state) => {
+        if (meshRef.current && model && !loadError) {
+            // Rotate the model
+            meshRef.current.rotation.y += 0.01;
+        }
+    });
+
+    // Step 3: Material Fallback - GUARANTEED VISIBLE
+    const debugMaterial = React.useMemo(() => {
+        return new THREE.MeshNormalMaterial({ 
+            wireframe: false,
+            side: THREE.DoubleSide 
+        });
+    }, [settings]);
+
+    // Apply debug material to all meshes
+    React.useEffect(() => {
+        if (model && debugMaterial && !loadError) {
+            console.log('Applying debug material to model');
+            if (model.scene) {
+                // GLTF model
+                model.scene.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = debugMaterial;
+                        console.log('Applied debug material to GLTF mesh');
+                    }
+                });
+            } else {
+                // OBJ model
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = debugMaterial;
+                        console.log('Applied debug material to OBJ mesh');
+                    }
+                });
+            }
+        }
+    }, [model, debugMaterial, loadError]);
+
+    if (loadError) {
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#ff4757"
+                anchorX="center"
+                anchorY="middle"
+            >
+                Error: {loadError}
+            </Text>
+        );
+    }
+
+    if (isLoading) {
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#00ffff"
+                anchorX="center"
+                anchorY="middle"
+            >
+                Loading model...
+            </Text>
+        );
+    }
+
+    if (!model) {
+        return (
+            <Text
+                position={[0, 0, 0]}
+                fontSize={0.5}
+                color="#ffaa00"
+                anchorX="center"
+                anchorY="middle"
+            >
+                No model loaded
+            </Text>
+        );
+    }
+
+    const modelToRender = model.scene || model;
+
+    return (
+        <Center>
+            <primitive 
+                ref={meshRef} 
+                object={modelToRender} 
+                scale={[1, 1, 1]}
+            />
+            <primitive ref={materialRef} object={debugMaterial} visible={false} />
+        </Center>
+    );
+}
+
+// Simple Test Geometry Component for Pipeline Validation
+function TestGeometry({ settings }) {
+    const meshRef = useRef();
+    
+    useFrame(() => {
+        if (meshRef.current) {
+            meshRef.current.rotation.y += 0.01;
+        }
+    });
+
+    const testMaterial = new THREE.MeshNormalMaterial({ 
+        wireframe: false,
+        side: THREE.DoubleSide 
+    });
+
+    return (
+        <Center>
+            <mesh ref={meshRef}>
+                <boxGeometry args={[2, 2, 2]} />
+                <primitive object={testMaterial} attach="material" />
+            </mesh>
+        </Center>
+    );
+}
+
+// Enhanced Canvas with Test Mode
+function HologramCanvas({ modelUrl, settings }) {
+    const [canvasError, setCanvasError] = useState(null);
+    const [useTestGeometry, setUseTestGeometry] = useState(true); // Start with test geometry
+
+    const handleCanvasError = (error) => {
+        console.error('Canvas error:', error);
+        setCanvasError(error.message || 'Canvas rendering error');
+    };
+
+    if (canvasError) {
+        return (
+            <div className="h-full flex items-center justify-center">
+                <div className="text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
+                        <span className="text-2xl">⚠️</span>
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-semibold text-red-400 mb-2">
+                            3D Rendering Error
+                        </h3>
+                        <p className="text-gray-400 text-sm">
+                            {canvasError}
+                        </p>
+                        <Button 
+                            onClick={() => setCanvasError(null)}
+                            className="mt-4 bg-cyan-500 hover:bg-cyan-600"
+                        >
+                            Try Again
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <WebGLChecker>
+            <div className="relative w-full h-full">
+                <Canvas
+                    camera={{ position: [0, 0, 10], fov: 50 }}
+                    gl={{ 
+                        alpha: true, 
+                        antialias: true, 
+                        preserveDrawingBuffer: true,
+                        powerPreference: "high-performance"
+                    }}
+                    onCreated={(gl) => {
+                        console.log('WebGL context created successfully:', gl);
+                    }}
+                    onError={handleCanvasError}
+                    style={{ background: 'transparent' }}
+                >
+                    <ambientLight intensity={0.8} />
+                    <pointLight position={[10, 10, 10]} intensity={1.0} />
+                    <directionalLight position={[5, 5, 5]} intensity={0.5} />
+                    
+                    {useTestGeometry ? (
+                        <TestGeometry settings={settings} />
+                    ) : (
+                        <ModelViewer modelUrl={modelUrl} settings={settings} />
+                    )}
+                    
+                    <OrbitControls 
+                        enablePan={true}
+                        enableZoom={true}
+                        enableRotate={true}
+                        maxDistance={30}
+                        minDistance={3}
+                    />
+                </Canvas>
+                
+                {/* Debug Controls */}
+                <div className="absolute top-4 right-4 space-x-2">
+                    <Button
+                        onClick={() => setUseTestGeometry(!useTestGeometry)}
+                        className="bg-purple-600 hover:bg-purple-700 text-xs px-3 py-1"
+                    >
+                        {useTestGeometry ? 'Switch to Model' : 'Switch to Test'}
+                    </Button>
+                </div>
+            </div>
+        </WebGLChecker>
+    );
+}
+
+// File Upload Component
+function FileUpload({ onFileSelect, isUploading }) {
+    const [isDragOver, setIsDragOver] = useState(false);
+    const fileInputRef = useRef();
+
+    const handleDragOver = useCallback((e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+    }, []);
+
+    const handleDragLeave = useCallback((e) => {
+        e.preventDefault();
+        setIsDragOver(false);
+    }, []);
+
+    const handleDrop = useCallback((e) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length > 0) {
+            onFileSelect(files[0]);
+        }
+    }, [onFileSelect]);
+
+    const handleFileSelect = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            onFileSelect(file);
+        }
+    };
+
+    return (
+        <div
+            className={`
+                border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-300
+                ${isDragOver 
+                    ? 'border-cyan-400 bg-cyan-50/10 scale-105' 
+                    : 'border-gray-600 hover:border-cyan-500'
+                }
+                ${isUploading ? 'pointer-events-none opacity-50' : ''}
+            `}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+        >
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept=".obj,.fbx,.gltf,.glb,.ply"
+                onChange={handleFileSelect}
+                className="hidden"
+            />
+            
+            <div className="space-y-4">
+                <div className="mx-auto w-16 h-16 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-full flex items-center justify-center">
+                    <Upload className="w-8 h-8 text-white" />
+                </div>
+                
+                <div>
+                    <h3 className="text-xl font-semibold text-gray-200 mb-2">
+                        Upload 3D Model
+                    </h3>
+                    <p className="text-gray-400 mb-4">
+                        Drag & drop your 3D file or click to browse
+                    </p>
+                    <p className="text-sm text-gray-500">
+                        Supports: OBJ, FBX, GLTF, GLB, PLY (Max 50MB)
+                    </p>
+                </div>
+                
+                {isUploading && (
+                    <div className="animate-pulse text-cyan-400">
+                        <Sparkles className="w-6 h-6 mx-auto mb-2" />
+                        <p>Processing your model...</p>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// Controls Panel Component with Real-time Updates
+function ControlsPanel({ settings, onSettingsChange }) {
+    const handleGlowChange = (value) => {
+        console.log('Glow intensity changed to:', value[0]);
+        onSettingsChange({ ...settings, glowIntensity: value[0] });
+    };
+
+    const handleScanSpeedChange = (value) => {
+        console.log('Scan speed changed to:', value[0]);
+        onSettingsChange({ ...settings, scanSpeed: value[0] });
+    };
+
+    const handleFlickerChange = (value) => {
+        console.log('Flicker rate changed to:', value[0]);
+        onSettingsChange({ ...settings, flickerRate: value[0] });
+    };
+
+    return (
+        <Card className="bg-gray-900/80 border-gray-700">
+            <CardHeader>
+                <CardTitle className="text-cyan-400 flex items-center gap-2">
+                    <Settings className="w-5 h-5" />
+                    Hologram Controls
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div>
+                    <Label className="text-gray-300 mb-3 block">
+                        Glow Intensity: {settings.glowIntensity.toFixed(1)}
+                    </Label>
+                    <Slider
+                        value={[settings.glowIntensity]}
+                        onValueChange={handleGlowChange}
+                        min={0.1}
+                        max={2.0}
+                        step={0.1}
+                        className="w-full"
+                    />
+                </div>
+                
+                <div>
+                    <Label className="text-gray-300 mb-3 block">
+                        Scan Speed: {settings.scanSpeed.toFixed(1)}
+                    </Label>
+                    <Slider
+                        value={[settings.scanSpeed]}
+                        onValueChange={handleScanSpeedChange}
+                        min={0.1}
+                        max={5.0}
+                        step={0.1}
+                        className="w-full"
+                    />
+                </div>
+                
+                <div>
+                    <Label className="text-gray-300 mb-3 block">
+                        Flicker Rate: {settings.flickerRate.toFixed(1)}
+                    </Label>
+                    <Slider
+                        value={[settings.flickerRate]}
+                        onValueChange={handleFlickerChange}
+                        min={0.5}
+                        max={10.0}
+                        step={0.1}
+                        className="w-full"
+                    />
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+// Main App Component
+function App() {
+    const [selectedFile, setSelectedFile] = useState(null);
+    const [modelUrl, setModelUrl] = useState(`${BACKEND_URL}/api/uploads/85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6_test_cube.obj`);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [settings, setSettings] = useState({
+        glowIntensity: 0.8,
+        scanSpeed: 1.0,
+        flickerRate: 2.0
+    });
+
+    const handleFileSelect = async (file) => {
+        setIsUploading(true);
+        setUploadProgress(0);
+        
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            console.log('Uploading file:', file.name);
+
+            const response = await axios.post(`${API}/upload-model`, formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                },
+                onUploadProgress: (progressEvent) => {
+                    const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                    setUploadProgress(progress);
+                }
+            });
+
+            console.log('Upload response:', response.data);
+
+            setSelectedFile(file);
+            const fileUrl = `${BACKEND_URL}/api/${response.data.file_path}`;
+            console.log('Model URL:', fileUrl);
+            setModelUrl(fileUrl);
+            toast.success('Model uploaded successfully!');
+            
+        } catch (error) {
+            console.error('Error uploading file:', error);
+            toast.error(error.response?.data?.detail || 'Failed to upload file');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-black text-white">
+            {/* Header */}
+            <header className="border-b border-gray-700 bg-black/20 backdrop-blur-sm">
+                <div className="container mx-auto px-6 py-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-lg flex items-center justify-center">
+                                <Sparkles className="w-6 h-6 text-white" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
+                                    HoloForge
+                                </h1>
+                                <p className="text-sm text-gray-400">3D to Hologram Converter</p>
+                            </div>
+                        </div>
+                        
+                        {modelUrl && (
+                            <div className="flex gap-3">
+                                <Button variant="outline" className="border-cyan-500 text-cyan-400 hover:bg-cyan-500/10">
+                                    <Play className="w-4 h-4 mr-2" />
+                                    Generate Video
+                                </Button>
+                                <Button className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600">
+                                    <Download className="w-4 h-4 mr-2" />
+                                    Download
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </header>
+
+            <main className="container mx-auto px-6 py-8">
+                <div className="grid lg:grid-cols-12 gap-8">
+                    {/* Upload Area */}
+                    <div className="lg:col-span-3">
+                        <div className="space-y-6">
+                            <FileUpload 
+                                onFileSelect={handleFileSelect} 
+                                isUploading={isUploading}
+                            />
+                            
+                            {isUploading && (
+                                <Card className="bg-gray-900/80 border-gray-700">
+                                    <CardContent className="pt-6">
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-gray-400">Uploading...</span>
+                                                <span className="text-cyan-400">{uploadProgress}%</span>
+                                            </div>
+                                            <Progress value={uploadProgress} className="w-full" />
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )}
+                            
+                            {modelUrl && (
+                                <ControlsPanel 
+                                    settings={settings} 
+                                    onSettingsChange={setSettings}
+                                />
+                            )}
+                        </div>
+                    </div>
+
+                    {/* 3D Viewer */}
+                    <div className="lg:col-span-9">
+                        <Card className="bg-gray-900/50 border-gray-700 h-[600px]">
+                            <CardContent className="p-0 h-full">
+                                {modelUrl ? (
+                                    <div className="w-full h-full bg-black rounded-lg overflow-hidden">
+                                        <HologramCanvas modelUrl={modelUrl} settings={settings} />
+                                    </div>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center">
+                                        <div className="text-center space-y-4">
+                                            <div className="w-24 h-24 mx-auto bg-gradient-to-br from-cyan-400/20 to-blue-500/20 rounded-full flex items-center justify-center">
+                                                <Sparkles className="w-12 h-12 text-cyan-400/50" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-xl font-semibold text-gray-300 mb-2">
+                                                    Upload a 3D Model
+                                                </h3>
+                                                <p className="text-gray-500">
+                                                    Transform your 3D models into stunning hologram videos
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </main>
+        </div>
+    );
+}
+
+export default App;
