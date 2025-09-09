@@ -112,148 +112,96 @@ function WebGLChecker({ children }) {
     return children;
 }
 
-// Simplified Model Viewer Component - GUARANTEED VISIBILITY
-function ModelViewer({ modelUrl, settings }) {
-    const meshRef = useRef();
-    const [loadError, setLoadError] = useState(null);
+// Basic THREE.js Integration - Bypass React Three Fiber
+function DirectThreeViewer({ modelUrl }) {
+    const canvasRef = useRef(null);
     const [isLoading, setIsLoading] = useState(true);
-    
-    // Get camera reference for debugging
-    const { camera } = useThree();
-    
-    // Determine loader based on file extension
-    const getLoader = (url) => {
-        const extension = url.split('.').pop().toLowerCase();
-        if (extension === 'gltf' || extension === 'glb') {
-            return GLTFLoader;
-        }
-        return OBJLoader;
-    };
+    const [error, setError] = useState(null);
 
-    // Load model with comprehensive error handling
-    let model = null;
-    try {
-        model = useLoader(getLoader(modelUrl), modelUrl);
-        
-        React.useEffect(() => {
-            if (model) {
-                console.log('🎯 RAW Model loaded:', model);
-                setIsLoading(false);
-                setLoadError(null);
-            }
-        }, [model]);
-        
-    } catch (error) {
-        React.useEffect(() => {
-            console.error('🚨 Model loading failed:', error);
-            setLoadError(error.message);
-            setIsLoading(false);
-        }, []);
-    }
-
-    // Enhanced camera positioning
     React.useEffect(() => {
-        if (camera) {
-            camera.position.set(5, 5, 5);
-            camera.lookAt(0, 0, 0);
-            camera.updateProjectionMatrix();
-            console.log('🎥 Camera positioned at:', camera.position);
-        }
-    }, [camera]);
+        if (!canvasRef.current) return;
 
-    // Rotate model for visual confirmation
-    useFrame(() => {
-        if (meshRef.current) {
-            meshRef.current.rotation.y += 0.01;
-            meshRef.current.rotation.x += 0.005;
-        }
-    });
-
-    if (loadError) {
-        return (
-            <Text
-                position={[0, 0, 0]}
-                fontSize={1}
-                color="#ff4757"
-                anchorX="center"
-                anchorY="middle"
-            >
-                ERROR: {loadError}
-            </Text>
-        );
-    }
-
-    if (isLoading) {
-        return (
-            <Text
-                position={[0, 0, 0]}
-                fontSize={1}
-                color="#00ffff"
-                anchorX="center"
-                anchorY="middle"
-            >
-                Loading...
-            </Text>
-        );
-    }
-
-    if (!model) {
-        return (
-            <Text
-                position={[0, 0, 0]}
-                fontSize={1}
-                color="#ffaa00"
-                anchorX="center"
-                anchorY="middle"
-            >
-                No Model
-            </Text>
-        );
-    }
-
-    // Create a guaranteed visible material
-    const visibleMaterial = new THREE.MeshPhongMaterial({
-        color: 0x00ffff,
-        emissive: 0x003333,
-        shininess: 30,
-        side: THREE.DoubleSide,
-        transparent: false
-    });
-
-    // Clone and prepare model for rendering
-    const modelToRender = model.scene ? model.scene.clone() : model.clone();
-    
-    // Apply material to all meshes and ensure visibility
-    if (modelToRender.traverse) {
-        modelToRender.traverse((child) => {
-            if (child.isMesh) {
-                child.material = visibleMaterial;
-                child.geometry.computeBoundingBox();
-                console.log('🎯 Mesh prepared with bounds:', child.geometry.boundingBox);
-            }
+        console.log('🚀 Initializing Direct Three.js Setup');
+        
+        // Basic Three.js setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000000);
+        
+        const camera = new THREE.PerspectiveCamera(75, canvasRef.current.clientWidth / canvasRef.current.clientHeight, 0.1, 1000);
+        camera.position.set(0, 0, 5);
+        
+        const renderer = new THREE.WebGLRenderer({ 
+            canvas: canvasRef.current,
+            antialias: true,
+            alpha: true
         });
-    }
+        renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        
+        // Add lights
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+        scene.add(ambientLight);
+        
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        directionalLight.position.set(5, 5, 5);
+        scene.add(directionalLight);
 
-    // Auto-scale model to reasonable size
-    const box = new THREE.Box3().setFromObject(modelToRender);
-    const size = box.getSize(new THREE.Vector3());
-    const maxDimension = Math.max(size.x, size.y, size.z);
-    
-    if (maxDimension > 0) {
-        const scale = 2 / maxDimension; // Scale to size 2
-        modelToRender.scale.setScalar(scale);
+        // Add a test cube first to verify rendering works
+        const testGeometry = new THREE.BoxGeometry(1, 1, 1);
+        const testMaterial = new THREE.MeshPhongMaterial({ 
+            color: 0x00ffff,
+            emissive: 0x002222
+        });
+        const testCube = new THREE.Mesh(testGeometry, testMaterial);
+        scene.add(testCube);
         
-        // Center the model
-        const center = box.getCenter(new THREE.Vector3());
-        modelToRender.position.copy(center).multiplyScalar(-scale);
+        console.log('🚀 Test cube added to scene');
         
-        console.log('🎯 Model scaled by', scale, 'and centered at', modelToRender.position);
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            testCube.rotation.x += 0.01;
+            testCube.rotation.y += 0.01;
+            renderer.render(scene, camera);
+        }
+        
+        animate();
+        setIsLoading(false);
+        
+        console.log('🚀 Direct Three.js rendering started');
+        
+        // Cleanup
+        return () => {
+            if (renderer) {
+                renderer.dispose();
+            }
+        };
+    }, [modelUrl]);
+
+    if (error) {
+        return (
+            <div className="h-full flex items-center justify-center text-red-400">
+                <div className="text-center">
+                    <h3 className="text-lg font-semibold mb-2">Rendering Error</h3>
+                    <p className="text-sm">{error}</p>
+                </div>
+            </div>
+        );
     }
 
     return (
-        <group ref={meshRef}>
-            <primitive object={modelToRender} />
-        </group>
+        <div className="w-full h-full">
+            <canvas 
+                ref={canvasRef} 
+                className="w-full h-full"
+                style={{ display: 'block' }}
+            />
+            {isLoading && (
+                <div className="absolute inset-0 flex items-center justify-center text-cyan-400">
+                    <div>Initializing 3D Renderer...</div>
+                </div>
+            )}
+        </div>
     );
 }
 
