@@ -378,7 +378,7 @@ class HoloForgeAPITester:
     def test_get_nonexistent_video_job(self):
         """Test getting a video job that doesn't exist"""
         fake_job_id = "nonexistent-job-id-12345"
-        return self.run_test(
+        return self.run_video_test(
             "Get Nonexistent Video Job",
             "GET",
             f"video-job/{fake_job_id}",
