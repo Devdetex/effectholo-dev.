@@ -303,7 +303,7 @@ function HologramCanvas({ modelUrl, settings }) {
                     {useTestGeometry ? (
                         <TestGeometry settings={settings} />
                     ) : (
-                        <ModelViewer modelUrl={modelUrl} settings={settings} />
+                        <DirectThreeViewer modelUrl={modelUrl} />
                     )}
                     
                     <OrbitControls 
