@@ -348,7 +348,7 @@ class HoloForgeAPITester:
 
     def test_get_video_jobs_list(self):
         """Test getting all video jobs"""
-        success, response = self.run_test(
+        success, response = self.run_video_test(
             "Get All Video Jobs",
             "GET",
             "video-jobs",
