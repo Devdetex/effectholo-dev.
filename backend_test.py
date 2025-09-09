@@ -308,7 +308,7 @@ class HoloForgeAPITester:
         while attempt < max_attempts:
             attempt += 1
             
-            success, response = self.run_test(
+            success, response = self.run_video_test(
                 f"Get Video Job Status (Attempt {attempt})",
                 "GET",
                 f"video-job/{self.video_job_id}",
