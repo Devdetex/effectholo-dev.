@@ -407,7 +407,7 @@ class HoloForgeAPITester:
             return True, {}
         
         # Test download
-        url = f"{self.api_url}/download-video/{self.video_job_id}"
+        url = f"{self.local_api_url}/download-video/{self.video_job_id}"
         print(f"\n🔍 Testing Download Generated Video...")
         print(f"   URL: {url}")
         
