@@ -237,10 +237,11 @@ function TestGeometry({ settings }) {
     );
 }
 
-// Enhanced Canvas with Test Mode
+// Enhanced Canvas with Direct Three.js Fallback
 function HologramCanvas({ modelUrl, settings }) {
     const [canvasError, setCanvasError] = useState(null);
-    const [useTestGeometry, setUseTestGeometry] = useState(false); // Start with actual model loading
+    const [useTestGeometry, setUseTestGeometry] = useState(false);
+    const [useDirectThree, setUseDirectThree] = useState(true); // Start with direct Three.js
 
     const handleCanvasError = (error) => {
         console.error('Canvas error:', error);
@@ -276,53 +277,65 @@ function HologramCanvas({ modelUrl, settings }) {
     return (
         <WebGLChecker>
             <div className="relative w-full h-full">
-                <Canvas
-                    camera={{ position: [5, 5, 5], fov: 60 }}
-                    gl={{ 
-                        alpha: true, 
-                        antialias: true, 
-                        preserveDrawingBuffer: true,
-                        powerPreference: "high-performance"
-                    }}
-                    onCreated={(state) => {
-                        console.log('🎬 WebGL context created:', state.gl.getContext());
-                        console.log('🎬 Camera initial:', state.camera.position);
-                        state.camera.lookAt(0, 0, 0);
-                    }}
-                    onError={handleCanvasError}
-                    style={{ background: 'transparent' }}
-                >
-                    {/* Enhanced lighting setup */}
-                    <ambientLight intensity={0.4} />
-                    <directionalLight position={[10, 10, 5]} intensity={1.0} />
-                    <directionalLight position={[-10, -10, -5]} intensity={0.5} />
-                    <pointLight position={[10, 10, 10]} intensity={0.8} />
-                    <pointLight position={[-10, -10, 10]} intensity={0.8} />
-                    <hemisphereLight skyColor={0x404040} groundColor={0x202020} intensity={0.3} />
-                    
-                    {useTestGeometry ? (
-                        <TestGeometry settings={settings} />
-                    ) : (
-                        <DirectThreeViewer modelUrl={modelUrl} />
-                    )}
-                    
-                    <OrbitControls 
-                        enablePan={true}
-                        enableZoom={true}
-                        enableRotate={true}
-                        maxDistance={30}
-                        minDistance={3}
-                    />
-                </Canvas>
+                {useDirectThree ? (
+                    <DirectThreeViewer modelUrl={modelUrl} />
+                ) : (
+                    <Canvas
+                        camera={{ position: [5, 5, 5], fov: 60 }}
+                        gl={{ 
+                            alpha: true, 
+                            antialias: true, 
+                            preserveDrawingBuffer: true,
+                            powerPreference: "high-performance"
+                        }}
+                        onCreated={(state) => {
+                            console.log('🎬 WebGL context created:', state.gl.getContext());
+                            console.log('🎬 Camera initial:', state.camera.position);
+                            state.camera.lookAt(0, 0, 0);
+                        }}
+                        onError={handleCanvasError}
+                        style={{ background: 'transparent' }}
+                    >
+                        {/* Enhanced lighting setup */}
+                        <ambientLight intensity={0.4} />
+                        <directionalLight position={[10, 10, 5]} intensity={1.0} />
+                        <directionalLight position={[-10, -10, -5]} intensity={0.5} />
+                        <pointLight position={[10, 10, 10]} intensity={0.8} />
+                        <pointLight position={[-10, -10, 10]} intensity={0.8} />
+                        <hemisphereLight skyColor={0x404040} groundColor={0x202020} intensity={0.3} />
+                        
+                        {useTestGeometry ? (
+                            <TestGeometry settings={settings} />
+                        ) : (
+                            <DirectThreeViewer modelUrl={modelUrl} />
+                        )}
+                        
+                        <OrbitControls 
+                            enablePan={true}
+                            enableZoom={true}
+                            enableRotate={true}
+                            maxDistance={30}
+                            minDistance={3}
+                        />
+                    </Canvas>
+                )}
                 
                 {/* Debug Controls */}
                 <div className="absolute top-4 right-4 space-x-2">
                     <Button
-                        onClick={() => setUseTestGeometry(!useTestGeometry)}
-                        className="bg-purple-600 hover:bg-purple-700 text-xs px-3 py-1"
+                        onClick={() => setUseDirectThree(!useDirectThree)}
+                        className="bg-green-600 hover:bg-green-700 text-xs px-3 py-1"
                     >
-                        {useTestGeometry ? 'Switch to Model' : 'Switch to Test'}
+                        {useDirectThree ? 'Use React 3 Fiber' : 'Use Direct Three.js'}
                     </Button>
+                    {!useDirectThree && (
+                        <Button
+                            onClick={() => setUseTestGeometry(!useTestGeometry)}
+                            className="bg-purple-600 hover:bg-purple-700 text-xs px-3 py-1"
+                        >
+                            {useTestGeometry ? 'Switch to Model' : 'Switch to Test'}
+                        </Button>
+                    )}
                 </div>
             </div>
         </WebGLChecker>
