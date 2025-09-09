@@ -459,7 +459,7 @@ class HoloForgeAPITester:
         }
         
         # Create a new job
-        success, response = self.run_test(
+        success, response = self.run_video_test(
             "Create Job for Download Test",
             "POST",
             "generate-video",
