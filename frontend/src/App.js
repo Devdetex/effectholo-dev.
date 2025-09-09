@@ -324,20 +324,27 @@ function ModelViewer({ modelUrl, settings }) {
     );
 }
 
-// Simple Test Geometry Component for Pipeline Validation
+// Enhanced Test Geometry Component for Pipeline Validation
 function TestGeometry({ settings }) {
     const meshRef = useRef();
     
     useFrame(() => {
         if (meshRef.current) {
             meshRef.current.rotation.y += 0.01;
+            meshRef.current.rotation.x += 0.005;
         }
     });
 
-    const testMaterial = new THREE.MeshNormalMaterial({ 
-        wireframe: false,
+    const testMaterial = new THREE.MeshPhongMaterial({ 
+        color: 0x00ffff,
+        emissive: 0x004444,
+        shininess: 30,
+        transparent: false,
+        opacity: 1.0,
         side: THREE.DoubleSide 
     });
+
+    console.log('🧪 Test geometry rendered');
 
     return (
         <Center>
