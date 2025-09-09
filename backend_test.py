@@ -197,8 +197,43 @@ class HoloForgeAPITester:
             200
         )
 
-    # Video Processing Tests
-    def test_generate_video_with_existing_model(self):
+    def run_video_test(self, name, method, endpoint, expected_status, data=None):
+        """Run a video API test using localhost"""
+        url = f"{self.local_api_url}/{endpoint}"
+        headers = {'Content-Type': 'application/json'} if data else {}
+
+        self.tests_run += 1
+        print(f"\n🔍 Testing {name}...")
+        print(f"   URL: {url}")
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=headers)
+            elif method == 'POST':
+                response = requests.post(url, json=data, headers=headers)
+
+            success = response.status_code == expected_status
+            if success:
+                self.tests_passed += 1
+                print(f"✅ Passed - Status: {response.status_code}")
+                try:
+                    response_data = response.json()
+                    print(f"   Response: {response_data}")
+                    return True, response_data
+                except:
+                    return True, {}
+            else:
+                print(f"❌ Failed - Expected {expected_status}, got {response.status_code}")
+                try:
+                    error_data = response.json()
+                    print(f"   Error: {error_data}")
+                except:
+                    print(f"   Error: {response.text}")
+                return False, {}
+
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            return False, {}
         """Test video generation with existing model ID"""
         model_id = "85d4deab-cf8c-4e6c-aa72-f0f0d86acfa6"  # Test cube model
         hologram_settings = {
