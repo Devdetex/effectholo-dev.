@@ -329,15 +329,17 @@ function HologramCanvas({ modelUrl, settings }) {
         <WebGLChecker>
             <div className="relative w-full h-full">
                 <Canvas
-                    camera={{ position: [0, 0, 10], fov: 50 }}
+                    camera={{ position: [5, 5, 5], fov: 60 }}
                     gl={{ 
                         alpha: true, 
                         antialias: true, 
                         preserveDrawingBuffer: true,
                         powerPreference: "high-performance"
                     }}
-                    onCreated={(gl) => {
-                        console.log('WebGL context created successfully:', gl);
+                    onCreated={(state) => {
+                        console.log('🎬 WebGL context created:', state.gl.getContext());
+                        console.log('🎬 Camera initial:', state.camera.position);
+                        state.camera.lookAt(0, 0, 0);
                     }}
                     onError={handleCanvasError}
                     style={{ background: 'transparent' }}
