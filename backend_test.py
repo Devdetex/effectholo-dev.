@@ -13,6 +13,8 @@ class HoloForgeAPITester:
         self.tests_run = 0
         self.tests_passed = 0
         self.uploaded_model_id = None
+        self.video_job_id = None
+        self.video_path = None
 
     def run_test(self, name, method, endpoint, expected_status, data=None, files=None):
         """Run a single API test"""
