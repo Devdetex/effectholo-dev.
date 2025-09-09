@@ -707,6 +707,23 @@ function App() {
                                 </Card>
                             )}
                             
+                            {isGeneratingVideo && (
+                                <Card className="bg-gray-900/80 border-gray-700">
+                                    <CardContent className="pt-6">
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-gray-400">Generating Hologram Video...</span>
+                                                <span className="text-cyan-400">{videoProgress}%</span>
+                                            </div>
+                                            <Progress value={videoProgress} className="w-full" />
+                                            <p className="text-xs text-gray-500">
+                                                Creating hologram effects and rendering video frames
+                                            </p>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )}
+                            
                             {modelUrl && (
                                 <ControlsPanel 
                                     settings={settings} 
