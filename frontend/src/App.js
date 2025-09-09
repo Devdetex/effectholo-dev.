@@ -535,6 +535,7 @@ function App() {
             console.log('Upload response:', response.data);
 
             setSelectedFile(file);
+            setCurrentModelId(response.data.id);
             const fileUrl = `${BACKEND_URL}/api/${response.data.file_path}`;
             console.log('Model URL:', fileUrl);
             setModelUrl(fileUrl);
@@ -545,6 +546,97 @@ function App() {
             toast.error(error.response?.data?.detail || 'Failed to upload file');
         } finally {
             setIsUploading(false);
+        }
+    };
+
+    const handleGenerateVideo = async () => {
+        if (!currentModelId) {
+            toast.error('Please upload a 3D model first');
+            return;
+        }
+
+        setIsGeneratingVideo(true);
+        setVideoProgress(0);
+        
+        try {
+            console.log('🎬 Starting video generation for model:', currentModelId);
+            
+            const response = await axios.post(`${API}/generate-video`, {
+                model_id: currentModelId,
+                settings: settings
+            });
+
+            const jobId = response.data.id;
+            setVideoJobId(jobId);
+            
+            console.log('✅ Video generation started, job ID:', jobId);
+            toast.success('Video generation started!');
+            
+            // Poll for progress
+            pollVideoProgress(jobId);
+            
+        } catch (error) {
+            console.error('❌ Error generating video:', error);
+            toast.error(error.response?.data?.detail || 'Failed to start video generation');
+            setIsGeneratingVideo(false);
+        }
+    };
+
+    const pollVideoProgress = async (jobId) => {
+        try {
+            const response = await axios.get(`${API}/video-job/${jobId}`);
+            const job = response.data;
+            
+            console.log('📊 Video job status:', job.status, 'Progress:', job.progress);
+            setVideoProgress(job.progress);
+            
+            if (job.status === 'completed') {
+                setIsGeneratingVideo(false);
+                toast.success('Hologram video generated successfully!');
+                console.log('🎉 Video generation completed!');
+            } else if (job.status === 'failed') {
+                setIsGeneratingVideo(false);
+                toast.error(`Video generation failed: ${job.error_message}`);
+                console.error('❌ Video generation failed:', job.error_message);
+            } else if (job.status === 'processing' || job.status === 'pending') {
+                // Continue polling
+                setTimeout(() => pollVideoProgress(jobId), 2000);
+            }
+        } catch (error) {
+            console.error('Error polling video progress:', error);
+            setIsGeneratingVideo(false);
+            toast.error('Failed to check video generation progress');
+        }
+    };
+
+    const handleDownloadVideo = async () => {
+        if (!videoJobId) {
+            toast.error('No video available for download');
+            return;
+        }
+
+        try {
+            console.log('📥 Downloading video for job:', videoJobId);
+            
+            const response = await axios.get(`${API}/download-video/${videoJobId}`, {
+                responseType: 'blob'
+            });
+            
+            // Create download link
+            const url = window.URL.createObjectURL(new Blob([response.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `hologram_video_${videoJobId}.mp4`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            
+            toast.success('Video download started!');
+            
+        } catch (error) {
+            console.error('❌ Error downloading video:', error);
+            toast.error(error.response?.data?.detail || 'Failed to download video');
         }
     };
 
