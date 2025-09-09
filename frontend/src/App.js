@@ -232,10 +232,14 @@ function ModelViewer({ modelUrl, settings }) {
         }
     });
 
-    // Step 3: Material Fallback - GUARANTEED VISIBLE
+    // Enhanced visible material for debugging
     const debugMaterial = React.useMemo(() => {
-        return new THREE.MeshNormalMaterial({ 
-            wireframe: false,
+        return new THREE.MeshPhongMaterial({ 
+            color: 0x00ffff,
+            emissive: 0x004444,
+            shininess: 30,
+            transparent: false,
+            opacity: 1.0,
             side: THREE.DoubleSide 
         });
     }, [settings]);
