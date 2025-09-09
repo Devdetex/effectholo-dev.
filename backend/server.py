@@ -383,6 +383,68 @@ async def delete_model(model_id: str):
     
     return {"message": "Model deleted successfully"}
 
+# Video processing endpoints
+@api_router.post("/generate-video", response_model=VideoJob)
+async def generate_video(job_data: VideoJobCreate, background_tasks: BackgroundTasks):
+    """Start video generation process"""
+    logger.info(f"🎬 Video generation requested for model {job_data.model_id}")
+    
+    # Check if model exists
+    model = await db.model_uploads.find_one({"id": job_data.model_id})
+    if not model:
+        raise HTTPException(status_code=404, detail="Model not found")
+    
+    # Create video job
+    video_job = VideoJob(
+        model_id=job_data.model_id,
+        settings=job_data.settings or {}
+    )
+    
+    # Save job to database
+    job_dict = prepare_for_mongo(video_job.dict())
+    await db.video_jobs.insert_one(job_dict)
+    
+    # Start background processing
+    background_tasks.add_task(process_video_job, video_job.id)
+    
+    logger.info(f"✅ Video job {video_job.id} created and queued")
+    return video_job
+
+@api_router.get("/video-job/{job_id}", response_model=VideoJob)
+async def get_video_job(job_id: str):
+    """Get video generation job status"""
+    job = await db.video_jobs.find_one({"id": job_id})
+    if not job:
+        raise HTTPException(status_code=404, detail="Video job not found")
+    return VideoJob(**parse_from_mongo(job))
+
+@api_router.get("/video-jobs", response_model=List[VideoJob])
+async def get_video_jobs():
+    """Get all video generation jobs"""
+    jobs = await db.video_jobs.find().sort("created_at", -1).to_list(100)
+    return [VideoJob(**parse_from_mongo(job)) for job in jobs]
+
+@api_router.get("/download-video/{job_id}")
+async def download_video(job_id: str):
+    """Download generated video"""
+    job = await db.video_jobs.find_one({"id": job_id})
+    if not job:
+        raise HTTPException(status_code=404, detail="Video job not found")
+    
+    if job["status"] != "completed" or not job.get("video_path"):
+        raise HTTPException(status_code=400, detail="Video not ready for download")
+    
+    video_path = ROOT_DIR / job["video_path"]
+    if not video_path.exists():
+        raise HTTPException(status_code=404, detail="Video file not found")
+    
+    from fastapi.responses import FileResponse
+    return FileResponse(
+        path=str(video_path),
+        media_type="video/mp4",
+        filename=f"hologram_video_{job_id}.mp4"
+    )
+
 # Include the router in the main app
 app.include_router(api_router)
 
