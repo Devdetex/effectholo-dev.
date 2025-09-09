@@ -202,13 +202,26 @@ function ModelViewer({ modelUrl, settings }) {
         }, []);
     }
 
-    // Step 1: Camera Debug
+    // Enhanced camera debugging
     React.useEffect(() => {
         if (camera) {
+            console.log('🎥 Camera initial state:', {
+                position: camera.position,
+                rotation: camera.rotation,
+                fov: camera.fov,
+                near: camera.near,
+                far: camera.far
+            });
+            
+            // Set optimal viewing position
             camera.position.set(0, 0, 10);
             camera.lookAt(0, 0, 0);
             camera.updateProjectionMatrix();
-            console.log('Camera reset to debug position:', camera.position);
+            
+            console.log('🎥 Camera after reset:', {
+                position: camera.position,
+                target: { x: 0, y: 0, z: 0 }
+            });
         }
     }, [camera]);
 
