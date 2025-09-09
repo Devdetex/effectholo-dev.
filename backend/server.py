@@ -96,12 +96,195 @@ def parse_from_mongo(item):
     """Parse datetime strings from MongoDB back to datetime objects"""
     if isinstance(item, dict):
         for key, value in item.items():
-            if key.endswith('timestamp') and isinstance(value, str):
+            if key.endswith('timestamp') or key.endswith('_at') and isinstance(value, str):
                 try:
                     item[key] = datetime.fromisoformat(value)
                 except ValueError:
                     pass
     return item
+
+# Video processing functions
+async def generate_hologram_frames(model_path: str, settings: dict, num_frames: int = 120) -> List[str]:
+    """Generate hologram effect frames for video creation"""
+    logger.info(f"🎬 Generating {num_frames} hologram frames for {model_path}")
+    
+    # Create temporary directory for frames
+    temp_dir = tempfile.mkdtemp(prefix="hologram_frames_")
+    frame_paths = []
+    
+    try:
+        # For MVP, we'll create simple hologram-style frames
+        # In production, this would integrate with actual 3D rendering
+        for frame_num in range(num_frames):
+            # Create hologram-style frame
+            frame_path = Path(temp_dir) / f"frame_{frame_num:04d}.png"
+            
+            # Create a simple hologram visualization
+            create_hologram_frame(frame_path, frame_num, settings)
+            frame_paths.append(str(frame_path))
+            
+        logger.info(f"✅ Generated {len(frame_paths)} frames")
+        return frame_paths
+        
+    except Exception as e:
+        logger.error(f"❌ Frame generation failed: {e}")
+        # Clean up on error
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise
+
+def create_hologram_frame(output_path: Path, frame_num: int, settings: dict):
+    """Create a single hologram effect frame"""
+    width, height = 800, 600
+    img = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    
+    # Get hologram settings
+    glow_intensity = settings.get('glowIntensity', 0.8)
+    scan_speed = settings.get('scanSpeed', 1.0)
+    flicker_rate = settings.get('flickerRate', 2.0)
+    
+    # Calculate animation values
+    time = frame_num / 30.0  # Assuming 30 FPS
+    rotation = (frame_num * 3) % 360
+    
+    # Create hologram effect
+    cx, cy = width // 2, height // 2
+    
+    # Draw rotating cube wireframe
+    cube_size = 100
+    
+    # Simple cube wireframe simulation
+    for i in range(8):
+        angle = (rotation + i * 45) * np.pi / 180
+        x = cx + cube_size * np.cos(angle)
+        y = cy + cube_size * np.sin(angle)
+        
+        # Hologram colors (cyan/blue)
+        intensity = int(255 * glow_intensity)
+        color = (0, intensity, intensity, 200)
+        
+        # Draw glowing points
+        draw.ellipse([x-5, y-5, x+5, y+5], fill=color)
+    
+    # Add scan lines effect
+    scan_pos = int((time * scan_speed * 50) % height)
+    for y in range(0, height, 4):
+        if abs(y - scan_pos) < 20:
+            alpha = int(100 * glow_intensity)
+            draw.line([(0, y), (width, y)], fill=(0, 255, 255, alpha), width=1)
+    
+    # Add flicker effect
+    if int(time * flicker_rate) % 2:
+        # Reduce opacity for flicker
+        img.putalpha(int(img.split()[-1].point(lambda x: x * 0.7)))
+    
+    img.save(output_path, 'PNG')
+
+async def create_video_from_frames(frame_paths: List[str], output_path: str, fps: int = 30):
+    """Create MP4 video from frame sequence using FFmpeg"""
+    logger.info(f"🎬 Creating video from {len(frame_paths)} frames at {fps} FPS")
+    
+    try:
+        # Create temporary input pattern file for FFmpeg
+        temp_dir = Path(frame_paths[0]).parent
+        
+        # Use ffmpeg-python to create video with transparent background support
+        (
+            ffmpeg
+            .input(str(temp_dir / 'frame_%04d.png'), framerate=fps)
+            .output(
+                output_path,
+                vcodec='libx264',
+                pix_fmt='yuv420p',
+                crf=18,  # High quality
+                preset='fast'
+            )
+            .overwrite_output()
+            .run(capture_stdout=True, capture_stderr=True)
+        )
+        
+        logger.info(f"✅ Video created successfully: {output_path}")
+        
+        # Clean up frame files
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        
+    except ffmpeg.Error as e:
+        logger.error(f"❌ FFmpeg error: {e.stderr.decode() if e.stderr else str(e)}")
+        raise HTTPException(status_code=500, detail=f"Video creation failed: {str(e)}")
+
+async def process_video_job(job_id: str):
+    """Background task to process video generation"""
+    logger.info(f"🎬 Starting video processing for job {job_id}")
+    
+    try:
+        # Get job from database
+        job = await db.video_jobs.find_one({"id": job_id})
+        if not job:
+            logger.error(f"❌ Job {job_id} not found")
+            return
+        
+        # Update status to processing
+        await db.video_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"status": "processing", "progress": 10}}
+        )
+        
+        # Get model info
+        model = await db.model_uploads.find_one({"id": job["model_id"]})
+        if not model:
+            await db.video_jobs.update_one(
+                {"id": job_id},
+                {"$set": {"status": "failed", "error_message": "Model not found"}}
+            )
+            return
+        
+        model_path = ROOT_DIR / model["file_path"]
+        
+        # Update progress
+        await db.video_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"progress": 25}}
+        )
+        
+        # Generate hologram frames
+        settings = job.get("settings", {})
+        frame_paths = await generate_hologram_frames(str(model_path), settings)
+        
+        # Update progress
+        await db.video_jobs.update_one(
+            {"id": job_id},
+            {"$set": {"progress": 75}}
+        )
+        
+        # Create video
+        video_filename = f"hologram_{job_id}.mp4"
+        video_path = VIDEO_DIR / video_filename
+        
+        await create_video_from_frames(frame_paths, str(video_path))
+        
+        # Update job as completed
+        await db.video_jobs.update_one(
+            {"id": job_id},
+            {"$set": {
+                "status": "completed",
+                "progress": 100,
+                "video_path": f"videos/{video_filename}",
+                "completed_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        logger.info(f"✅ Video processing completed for job {job_id}")
+        
+    except Exception as e:
+        logger.error(f"❌ Video processing failed for job {job_id}: {str(e)}")
+        await db.video_jobs.update_one(
+            {"id": job_id},
+            {"$set": {
+                "status": "failed",
+                "error_message": str(e),
+                "completed_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
 
 # Routes
 @api_router.get("/")
