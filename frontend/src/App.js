@@ -112,6 +112,197 @@ function WebGLChecker({ children }) {
     return children;
 }
 
+// Enhanced 3D Model Loader Component with Detailed Logging
+function ModelLoader({ modelUrl, settings }) {
+    const [modelGeometry, setModelGeometry] = useState(null);
+    const [modelMaterial, setModelMaterial] = useState(null);
+    const [loadingState, setLoadingState] = useState('loading');
+    const [loadingError, setLoadingError] = useState(null);
+    const meshRef = useRef();
+    
+    // Animation
+    useFrame(() => {
+        if (meshRef.current) {
+            meshRef.current.rotation.y += 0.01;
+        }
+    });
+
+    useEffect(() => {
+        if (!modelUrl) return;
+        
+        console.log('🚀 ModelLoader: Starting to load model from URL:', modelUrl);
+        setLoadingState('loading');
+        setLoadingError(null);
+        
+        // Determine file type from URL
+        const urlLower = modelUrl.toLowerCase();
+        let loader = null;
+        let fileType = '';
+        
+        if (urlLower.includes('.obj')) {
+            loader = new OBJLoader();
+            fileType = 'OBJ';
+            console.log('📄 ModelLoader: Using OBJLoader for OBJ file');
+        } else if (urlLower.includes('.gltf') || urlLower.includes('.glb')) {
+            loader = new GLTFLoader();
+            fileType = 'GLTF/GLB';
+            console.log('📄 ModelLoader: Using GLTFLoader for GLTF/GLB file');
+        } else {
+            console.error('❌ ModelLoader: Unsupported file type from URL:', modelUrl);
+            setLoadingError('Unsupported file type');
+            setLoadingState('error');
+            return;
+        }
+        
+        console.log(`🔄 ModelLoader: Loading ${fileType} file...`);
+        
+        loader.load(
+            modelUrl,
+            // Success callback
+            (result) => {
+                console.log(`✅ ModelLoader: ${fileType} loaded successfully!`, result);
+                
+                let mesh = null;
+                
+                if (fileType === 'OBJ') {
+                    // OBJ files return a Group
+                    console.log('🔍 ModelLoader: Processing OBJ Group...');
+                    console.log('  └─ Children count:', result.children.length);
+                    
+                    if (result.children.length > 0) {
+                        // Get the first mesh from the group
+                        mesh = result.children.find(child => child.isMesh);
+                        if (mesh) {
+                            console.log('✅ ModelLoader: Found mesh in OBJ:', mesh);
+                            console.log('  └─ Geometry vertices:', mesh.geometry.attributes.position.count);
+                            console.log('  └─ Has normals:', !!mesh.geometry.attributes.normal);
+                            console.log('  └─ Has UVs:', !!mesh.geometry.attributes.uv);
+                        } else {
+                            console.error('❌ ModelLoader: No mesh found in OBJ children');
+                            setLoadingError('No mesh geometry found in OBJ file');
+                            setLoadingState('error');
+                            return;
+                        }
+                    }
+                } else if (fileType === 'GLTF/GLB') {
+                    // GLTF files have a scene
+                    console.log('🔍 ModelLoader: Processing GLTF scene...');
+                    const scene = result.scene;
+                    if (scene) {
+                        mesh = scene.children.find(child => child.isMesh) || scene;
+                        console.log('✅ ModelLoader: Found GLTF mesh:', mesh);
+                    }
+                }
+                
+                if (mesh && mesh.geometry) {
+                    console.log('🎯 ModelLoader: Extracting geometry and material...');
+                    
+                    // Store geometry
+                    setModelGeometry(mesh.geometry);
+                    
+                    // Create hologram material
+                    const hologramMaterial = new THREE.ShaderMaterial({
+                        uniforms: {
+                            time: { value: 0 },
+                            glowIntensity: { value: settings.glowIntensity || 0.8 },
+                            scanSpeed: { value: settings.scanSpeed || 1.0 },
+                            flickerRate: { value: settings.flickerRate || 2.0 }
+                        },
+                        vertexShader: hologramVertexShader,
+                        fragmentShader: hologramFragmentShader,
+                        transparent: true,
+                        side: THREE.DoubleSide
+                    });
+                    
+                    setModelMaterial(hologramMaterial);
+                    setLoadingState('loaded');
+                    
+                    console.log('🎉 ModelLoader: Model loaded and material created successfully!');
+                } else {
+                    console.error('❌ ModelLoader: No valid geometry found in loaded model');
+                    setLoadingError('No geometry found in model');
+                    setLoadingState('error');
+                }
+            },
+            // Progress callback
+            (progress) => {
+                const percent = (progress.loaded / progress.total) * 100;
+                console.log(`📊 ModelLoader: Loading progress: ${percent.toFixed(1)}%`);
+            },
+            // Error callback
+            (error) => {
+                console.error('❌ ModelLoader: Failed to load model:', error);
+                setLoadingError(`Failed to load model: ${error.message || error}`);
+                setLoadingState('error');
+            }
+        );
+        
+        // Cleanup function
+        return () => {
+            console.log('🧹 ModelLoader: Cleaning up model loader');
+            if (modelGeometry) {
+                modelGeometry.dispose();
+            }
+            if (modelMaterial) {
+                modelMaterial.dispose();
+            }
+        };
+    }, [modelUrl, settings.glowIntensity, settings.scanSpeed, settings.flickerRate]);
+
+    // Update shader uniforms when settings change
+    useFrame((state) => {
+        if (modelMaterial && modelMaterial.uniforms) {
+            modelMaterial.uniforms.time.value = state.clock.elapsedTime;
+            modelMaterial.uniforms.glowIntensity.value = settings.glowIntensity || 0.8;
+            modelMaterial.uniforms.scanSpeed.value = settings.scanSpeed || 1.0;
+            modelMaterial.uniforms.flickerRate.value = settings.flickerRate || 2.0;
+        }
+    });
+
+    if (loadingState === 'loading') {
+        return (
+            <Center>
+                <Text 
+                    color="cyan" 
+                    fontSize={1}
+                    position={[0, 0, 0]}
+                >
+                    Loading 3D Model...
+                </Text>
+            </Center>
+        );
+    }
+
+    if (loadingState === 'error') {
+        return (
+            <Center>
+                <Text 
+                    color="red" 
+                    fontSize={0.8}
+                    position={[0, 0, 0]}
+                >
+                    Error: {loadingError}
+                </Text>
+            </Center>
+        );
+    }
+
+    if (modelGeometry && modelMaterial) {
+        return (
+            <Center>
+                <mesh 
+                    ref={meshRef} 
+                    geometry={modelGeometry} 
+                    material={modelMaterial}
+                    scale={[2, 2, 2]}
+                />
+            </Center>
+        );
+    }
+
+    return null;
+}
+
 // Basic THREE.js Integration - Bypass React Three Fiber
 function DirectThreeViewer({ modelUrl }) {
     const canvasRef = useRef(null);
