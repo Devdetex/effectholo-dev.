@@ -1,47 +1,46 @@
-import React, { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-
-function RotatingCube() {
-    const meshRef = useRef();
-    
-    useFrame(() => {
-        if (meshRef.current) {
-            meshRef.current.rotation.x += 0.01;
-            meshRef.current.rotation.y += 0.01;
-        }
-    });
-
-    return (
-        <mesh ref={meshRef} position={[0, 0, 0]}>
-            <boxGeometry args={[2, 2, 2]} />
-            <meshPhongMaterial color={0x00ffff} />
-        </mesh>
-    );
-}
+import React, { useState } from 'react';
 
 function App() {
+    const [testMessage, setTestMessage] = useState('🚀 HoloForge Loading...');
+
     return (
-        <div style={{ width: '100vw', height: '100vh' }}>
-            <div style={{ 
-                position: 'absolute', 
-                top: '20px', 
-                left: '20px', 
-                zIndex: 100, 
-                color: 'white',
-                fontSize: '24px',
-                fontWeight: 'bold'
-            }}>
-                🚀 Three.js Test - Rotating Cube
-            </div>
+        <div style={{ 
+            width: '100vw', 
+            height: '100vh', 
+            backgroundColor: '#222',
+            color: 'white',
+            fontFamily: 'Arial, sans-serif',
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '20px'
+        }}>
+            <h1 style={{ color: '#00ffff' }}>🚀 HoloForge - 3D Model Viewer</h1>
+            <p>{testMessage}</p>
             
-            <Canvas
-                camera={{ position: [5, 5, 5], fov: 60 }}
-                style={{ width: '100%', height: '100%', backgroundColor: '#222' }}
+            <button 
+                onClick={() => setTestMessage('✅ React is working!')}
+                style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#0088ff',
+                    color: 'white',
+                    border: 'none',
+                    cursor: 'pointer',
+                    marginTop: '10px',
+                    width: 'fit-content'
+                }}
             >
-                <ambientLight intensity={0.4} />
-                <directionalLight position={[10, 10, 5]} intensity={0.8} />
-                <RotatingCube />
-            </Canvas>
+                Test React
+            </button>
+            
+            <div style={{ 
+                marginTop: '20px',
+                padding: '20px',
+                backgroundColor: '#333',
+                borderRadius: '5px'
+            }}>
+                <p><strong>Status:</strong> Basic React app is working</p>
+                <p><strong>Next:</strong> Will add Three.js ModelViewer component</p>
+            </div>
         </div>
     );
 }
