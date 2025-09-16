@@ -87,6 +87,107 @@ class HologramSettings(BaseModel):
     flicker_rate: float = Field(default=2.0, ge=0.5, le=10.0)
 
 # Helper functions
+def validate_3d_geometry(file_path: str, file_extension: str) -> dict:
+    """Validate that uploaded file contains actual 3D geometry data"""
+    validation_result = {
+        "is_valid": False,
+        "vertex_count": 0,
+        "face_count": 0,
+        "has_geometry": False,
+        "error_message": None,
+        "file_info": {}
+    }
+    
+    try:
+        logger.info(f"🔍 Starting 3D geometry validation for: {file_path}")
+        
+        # Try to load the 3D model using trimesh
+        if file_extension.lower() == '.obj':
+            logger.info("📄 Loading OBJ file...")
+            mesh = trimesh.load_mesh(file_path)
+        elif file_extension.lower() in ['.gltf', '.glb']:
+            logger.info("📄 Loading GLTF/GLB file...")
+            mesh = trimesh.load(file_path)
+        elif file_extension.lower() == '.ply':
+            logger.info("📄 Loading PLY file...")
+            mesh = trimesh.load_mesh(file_path)
+        else:
+            # For other formats, try generic loading
+            logger.info(f"📄 Loading {file_extension} file...")
+            mesh = trimesh.load(file_path)
+        
+        logger.info(f"🔍 Mesh loaded successfully. Type: {type(mesh)}")
+        
+        # Handle different mesh types
+        if isinstance(mesh, trimesh.Scene):
+            logger.info("🎭 Loaded as Scene, extracting geometry...")
+            # For scenes, get all geometries
+            total_vertices = 0
+            total_faces = 0
+            geometries = []
+            
+            for name, geometry in mesh.geometry.items():
+                if hasattr(geometry, 'vertices') and hasattr(geometry, 'faces'):
+                    v_count = len(geometry.vertices)
+                    f_count = len(geometry.faces)
+                    total_vertices += v_count
+                    total_faces += f_count
+                    geometries.append({
+                        "name": name,
+                        "vertices": v_count,
+                        "faces": f_count
+                    })
+                    logger.info(f"  └─ Geometry '{name}': {v_count} vertices, {f_count} faces")
+            
+            validation_result.update({
+                "vertex_count": total_vertices,
+                "face_count": total_faces,
+                "has_geometry": total_vertices > 0 and total_faces > 0,
+                "file_info": {
+                    "type": "scene",
+                    "geometries": geometries,
+                    "geometry_count": len(geometries)
+                }
+            })
+            
+        elif isinstance(mesh, trimesh.Trimesh):
+            logger.info("🔺 Loaded as single Trimesh...")
+            vertex_count = len(mesh.vertices)
+            face_count = len(mesh.faces)
+            
+            logger.info(f"  └─ Single mesh: {vertex_count} vertices, {face_count} faces")
+            
+            validation_result.update({
+                "vertex_count": vertex_count,
+                "face_count": face_count,
+                "has_geometry": vertex_count > 0 and face_count > 0,
+                "file_info": {
+                    "type": "single_mesh",
+                    "bounds": mesh.bounds.tolist() if hasattr(mesh, 'bounds') else None,
+                    "is_watertight": bool(mesh.is_watertight) if hasattr(mesh, 'is_watertight') else False
+                }
+            })
+        else:
+            logger.warning(f"⚠️ Unexpected mesh type: {type(mesh)}")
+            validation_result["error_message"] = f"Unsupported mesh type: {type(mesh)}"
+            return validation_result
+        
+        # Final validation
+        validation_result["is_valid"] = validation_result["has_geometry"]
+        
+        if validation_result["is_valid"]:
+            logger.info(f"✅ 3D geometry validation PASSED: {validation_result['vertex_count']} vertices, {validation_result['face_count']} faces")
+        else:
+            logger.error(f"❌ 3D geometry validation FAILED: No geometry found")
+            validation_result["error_message"] = "No 3D geometry found in file"
+            
+    except Exception as e:
+        logger.error(f"❌ 3D geometry validation ERROR: {str(e)}")
+        validation_result["error_message"] = f"Failed to parse 3D file: {str(e)}"
+        validation_result["is_valid"] = False
+    
+    return validation_result
+
 def prepare_for_mongo(data):
     """Convert datetime objects to ISO strings for MongoDB storage"""
     if isinstance(data, dict):
