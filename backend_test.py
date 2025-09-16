@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 class HoloForgeAPITester:
-    def __init__(self, base_url="https://amazing-matsumoto.preview.emergentagent.com"):
+    def __init__(self, base_url="https://devdetex-app.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         # Use localhost for video endpoints due to routing issues
