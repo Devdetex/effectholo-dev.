@@ -445,6 +445,23 @@ async def upload_3d_model(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     
+    # CRITICAL: Validate 3D geometry content
+    logger.info(f"🔍 Validating 3D geometry for uploaded file: {file.filename}")
+    
+    geometry_validation = validate_3d_geometry(str(file_path), file_extension)
+    
+    if not geometry_validation["is_valid"]:
+        # Delete the invalid file
+        file_path.unlink(missing_ok=True)
+        error_msg = geometry_validation.get("error_message", "No 3D geometry found")
+        logger.error(f"❌ 3D validation failed for {file.filename}: {error_msg}")
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Invalid 3D file: {error_msg}"
+        )
+    
+    logger.info(f"✅ 3D validation passed for {file.filename}: {geometry_validation['vertex_count']} vertices, {geometry_validation['face_count']} faces")
+    
     # Create model record
     model_upload = ModelUpload(
         id=file_id,
@@ -452,7 +469,7 @@ async def upload_3d_model(file: UploadFile = File(...)):
         file_path=str(file_path.relative_to(ROOT_DIR)),
         file_size=file_size,
         file_type=file_extension,
-        processing_status="uploaded"
+        processing_status="validated"  # Changed from "uploaded" to show validation passed
     )
     
     # Save to database
