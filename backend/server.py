@@ -18,6 +18,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 import cv2
 import tempfile
+import trimesh
+import json
 
 
 ROOT_DIR = Path(__file__).parent
