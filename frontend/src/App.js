@@ -432,7 +432,7 @@ function TestGeometry({ settings }) {
 function HologramCanvas({ modelUrl, settings }) {
     const [canvasError, setCanvasError] = useState(null);
     const [useTestGeometry, setUseTestGeometry] = useState(false);
-    const [useDirectThree, setUseDirectThree] = useState(true); // Start with direct Three.js
+    const [useDirectThree, setUseDirectThree] = useState(false); // Start with React Three Fiber to use actual model loading
 
     const handleCanvasError = (error) => {
         console.error('Canvas error:', error);
@@ -498,7 +498,7 @@ function HologramCanvas({ modelUrl, settings }) {
                         {useTestGeometry ? (
                             <TestGeometry settings={settings} />
                         ) : (
-                            <DirectThreeViewer modelUrl={modelUrl} />
+                            <ModelLoader modelUrl={modelUrl} settings={settings} />
                         )}
                         
                         <OrbitControls 
