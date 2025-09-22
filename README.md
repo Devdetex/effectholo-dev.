@@ -15,3 +15,4 @@ npm run dev
 ## Project Structure 
 - Frontend: React/Next.js application 
 - Backend: API server and business logic 
+"# effectholo-dev." 
